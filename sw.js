@@ -2,11 +2,11 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v2';
+const CACHE = 'hardloopschema-v3';
 const FONTS = 'hardloopschema-fonts';
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'app.js', 'schema.json', 'manifest.json',
-  'js/iconen.js', 'js/kunst.js', 'js/grafieken.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+  'iconen.js', 'kunst.js', 'grafieken.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
