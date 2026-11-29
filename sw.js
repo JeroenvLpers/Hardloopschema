@@ -6,7 +6,7 @@ const CACHE = 'hardloopschema-v2';
 const FONTS = 'hardloopschema-fonts';
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'app.js', 'schema.json', 'manifest.json',
-  'js/iconen.js', 'js/kunst.js', 'js/grafieken.js', 'icon-192.png', 'icon-512.png',
+  'js/iconen.js', 'js/kunst.js', 'js/grafieken.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
