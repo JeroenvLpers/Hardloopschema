@@ -3,15 +3,31 @@
 /*
  * Hardloopschema – alle logica.
  * Het schema zelf staat in schema.json. Wat jij in de app doet (vinkjes,
- * gelopen km/tijd, verplaatsingen, gekozen dagen) wordt op je telefoon
- * bewaard onder de sleutel hieronder.
+ * gelopen km/tijd, verplaatsingen, gekozen dagen, startplek, vormgeving)
+ * wordt op je telefoon bewaard onder de sleutel hieronder.
+ * Let op: verander deze sleutel niet, anders ben je je gegevens kwijt.
  */
 const OPSLAG = 'hardloopschema-v1';
 const DAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+const DAGEN_LANG = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 const MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-const VINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const MAANDEN_LANG = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const SOORTNAAM = { rustig: 'Rustig', interval: 'Interval', tempo: 'Tempo', lang: 'Lange duurloop', wedstrijd: 'Wedstrijd' };
+
+// Tempogebieden voor de tempoverdeling (seconden per km, bovengrens)
+const ZONES = [
+  { label: '< 5:30', tot: 330 },
+  { label: '5:30–6:00', tot: 360 },
+  { label: '6:00–6:30', tot: 390 },
+  { label: '6:30–7:00', tot: 420 },
+  { label: '> 7:00', tot: Infinity },
+];
 
 const $ = (id) => document.getElementById(id);
+const hoofdletter = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const klem = (n, min, max) => Math.min(max, Math.max(min, n));
+const som = (lijst, f) => lijst.reduce((n, x) => n + f(x), 0);
 
 /* ---------- Datums: hele dagen, tijdzone Europe/Amsterdam ---------- */
 
@@ -31,17 +47,31 @@ function dagNr(iso) {
   return Date.UTC(j, m - 1, d) / 864e5;
 }
 
+const datumVan = (nr) => new Date(nr * 864e5);
+const weekdag = (nr) => (datumVan(nr).getUTCDay() + 6) % 7; // maandag = 0
+const jaar = (nr) => datumVan(nr).getUTCFullYear();
+
 // dagnummer -> 'di 1 dec' (of '1 dec' zonder weekdag)
 function kort(nr, metWeekdag = true) {
-  const d = new Date(nr * 864e5);
-  const weekdag = (d.getUTCDay() + 6) % 7; // maandag = 0
-  return `${metWeekdag ? DAGEN[weekdag] + ' ' : ''}${d.getUTCDate()} ${MAANDEN[d.getUTCMonth()]}`;
+  const d = datumVan(nr);
+  return `${metWeekdag ? DAGEN[weekdag(nr)] + ' ' : ''}${d.getUTCDate()} ${MAANDEN[d.getUTCMonth()]}`;
 }
 
-const jaar = (nr) => new Date(nr * 864e5).getUTCFullYear();
-const km = (n) => n.toLocaleString('nl-NL') + ' km';
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const klem = (n, min, max) => Math.min(max, Math.max(min, n));
+// dagnummer -> 'Dinsdag 1 dec.'
+function lang(nr) {
+  const d = datumVan(nr);
+  return `${hoofdletter(DAGEN_LANG[weekdag(nr)])} ${d.getUTCDate()} ${MAANDEN[d.getUTCMonth()]}.`;
+}
+
+function groet() {
+  const uur = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: 'numeric', hour12: false }).format(new Date()));
+  return uur < 6 ? 'Goedenacht' : uur < 12 ? 'Goedemorgen' : uur < 18 ? 'Goedemiddag' : 'Goedenavond';
+}
+
+/* ---------- Getallen en tijden ---------- */
+
+const getal = (n, dec = 1) => n.toLocaleString('nl-NL', { maximumFractionDigits: dec });
+const km = (n) => getal(n) + ' km';
 
 // Korte trilling (als de telefoon dat ondersteunt)
 function tril(patroon) {
@@ -58,13 +88,94 @@ function naarSec(tijd) {
   return 0;
 }
 
+// seconden per km -> '6:02'
+function tempoTekst(sec) {
+  const p = Math.round(sec);
+  return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`;
+}
+
+// seconden -> '2:05:30' of '41:30'
+function klok(sec) {
+  const s = Math.round(sec);
+  const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const mm = String(m).padStart(u ? 2 : 1, '0'), ss = String(r).padStart(2, '0');
+  return u ? `${u}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+// seconden -> '44 min' of '1:12 u'
+function duur(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 60) return m + ' min';
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} u`;
+}
+
 // Gemiddeld tempo uit gelopen km en tijd, bijv. '6:02 /km' (leeg als het niet kan)
 function tempo(g) {
   const k = parseFloat(String(g.km || '').replace(',', '.'));
   const s = naarSec(g.tijd || '');
   if (!(k > 0) || !(s > 0)) return '';
-  const p = Math.round(s / k);
-  return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')} /km`;
+  return tempoTekst(s / k) + ' /km';
+}
+
+/* ---------- Doeltempo en geschatte tijd (uit de stappen in schema.json) ---------- */
+
+const leesGetal = (s) => parseFloat(String(s).replace(',', '.'));
+
+// '6:30–7:00 /km' -> [390, 420]
+function tempoBereik(tekst) {
+  const m = String(tekst || '').match(/(\d+):(\d{2})\D+(\d+):(\d{2})/);
+  return m ? [m[1] * 60 + +m[2], m[3] * 60 + +m[4]] : null;
+}
+
+// Afstand, tempo en rust van één stap
+function stapInfo(s) {
+  const tekst = `${s.titel} ${s.detail || ''}`;
+  let afstand = 0, herhalingen = 1;
+  const h = s.titel.match(/^(\d+)\s*[×x]\s*([\d,]+)\s*(km|m)\b/);
+  if (h) {
+    herhalingen = +h[1];
+    afstand = herhalingen * leesGetal(h[2]) * (h[3] === 'm' ? 0.001 : 1);
+  } else {
+    const m = tekst.match(/([\d,]+)\s*km/);
+    if (m) afstand = leesGetal(m[1]);
+  }
+
+  let tempoSec = null, expliciet = false;
+  const p = (s.detail || '').match(/(\d+):(\d{2})\s*\/km/);
+  if (p) { tempoSec = p[1] * 60 + +p[2]; expliciet = true; }
+  else if (/rustig/i.test(s.detail || '')) {
+    const b = tempoBereik(schema.rustigTempo);
+    if (b) tempoSec = (b[0] + b[1]) / 2;
+  }
+
+  let rust = 0;
+  const r = (s.rust || '').match(/(\d+)\s*(s|min)\b/);
+  if (r) {
+    const sec = r[1] * (r[2] === 'min' ? 60 : 1);
+    rust = /tussen|ertussen/.test(s.rust) ? sec * Math.max(0, herhalingen - 1) : sec;
+  }
+  return { afstand, tempoSec, expliciet, rust };
+}
+
+// Geschatte duur van een training in seconden (null als niet te schatten)
+function geschatteTijd(t) {
+  let sec = 0;
+  for (const s of t.stappen) {
+    const i = stapInfo(s);
+    if (!i.afstand || !i.tempoSec) return null;
+    sec += i.afstand * i.tempoSec + i.rust;
+  }
+  return sec || null;
+}
+
+// Doeltempo als tekst: '5:10 /km', '6:05–6:35 /km', het rustige tempo, of de omschrijving
+function doelTempo(t) {
+  const info = t.stappen.map(stapInfo);
+  const vast = [...new Set(info.filter((i) => i.expliciet).map((i) => i.tempoSec))].sort((a, b) => a - b);
+  if (vast.length === 1) return tempoTekst(vast[0]) + ' /km';
+  if (vast.length > 1) return `${tempoTekst(vast[0])}–${tempoTekst(vast[vast.length - 1])} /km`;
+  if (info.some((i) => i.tempoSec) && schema.rustigTempo) return schema.rustigTempo;
+  return t.stappen.map((s) => s.detail).find(Boolean) || '';
 }
 
 /* ---------- Opslag op de telefoon ---------- */
@@ -85,9 +196,15 @@ function bewaar() {
 /* ---------- Toestand ---------- */
 
 let schema, start, race, vandaag;
-let week = 0;                 // getoonde week (0 = week 1)
-const open = new Set();       // uitgeklapte trainingen
 const staat = laad();
+const ui = {
+  pagina: 'home',
+  schemaTab: 'week',   // week | maand | alles
+  week: 0,             // getoonde week in het schema (0 = week 1)
+  maand: [2026, 11],   // getoonde maand [jaar, maand 0-11]
+  statsTab: 'week',    // week | maand | alles
+  detail: null,        // id van de geopende training
+};
 
 const gekozenDagen = () => (staat.dagen || schema.standaardDagen).slice().sort((a, b) => a - b);
 
@@ -102,51 +219,708 @@ function trainingenVan(w) {
     const id = `w${w + 1}-${i + 1}`;
     const standaard = t.vasteDag || dagen[i] || dagen[dagen.length - 1];
     const dag = t.vasteDag || staat.verplaatst[id] || standaard;
-    return { id, t, dag, standaard, datum: start + w * 7 + dag - 1 };
+    return { id, w, t, dag, standaard, datum: start + w * 7 + dag - 1 };
   }).sort((a, b) => a.dag - b.dag);
 }
 
-/* ---------- Tekenen ---------- */
+const alle = () => schema.weken.flatMap((_, w) => trainingenVan(w));
+const vind = (id) => alle().find((x) => x.id === id);
+const isKlaar = (x) => !!staat.klaar[x.id];
 
-function tekenKop() {
+// Ingevulde km (0 als niets ingevuld)
+function invoerKm(x) {
+  const g = staat.gelopen[x.id];
+  const k = g ? leesGetal(g.km || '') : 0;
+  return k > 0 ? k : 0;
+}
+// Gelopen afstand: ingevulde km, of de geplande km als de training is afgevinkt
+const loopKm = (x) => invoerKm(x) || (isKlaar(x) ? x.t.km : 0);
+const loopSec = (x) => (staat.gelopen[x.id] ? naarSec(staat.gelopen[x.id].tijd || '') : 0);
+
+// Eerstvolgende training die nog niet is afgevinkt
+const volgende = () => alle().find((x) => !isKlaar(x) && x.datum >= vandaag) || null;
+
+/* ---------- Statistieken ---------- */
+
+function periode(soort, verschuiving = 0) {
+  if (soort === 'week') {
+    const ma = vandaag - weekdag(vandaag) + 7 * verschuiving;
+    return { van: ma, tot: ma + 6, label: `${kort(ma, false)} – ${kort(ma + 6, false)}`, vorige: 'vorige week' };
+  }
+  if (soort === 'maand') {
+    const d = datumVan(vandaag);
+    const van = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + verschuiving, 1) / 864e5;
+    const tot = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + verschuiving + 1, 0) / 864e5;
+    return { van, tot, label: `${MAANDEN_LANG[datumVan(van).getUTCMonth()]} ${jaar(van)}`, vorige: 'vorige maand' };
+  }
+  return { van: start, tot: race, label: `${kort(start, false)} ${jaar(start)} – ${kort(race, false)} ${jaar(race)}`, vorige: '' };
+}
+
+function cijfers(van, tot) {
+  const lijst = alle().filter((x) => x.datum >= van && x.datum <= tot);
+  const gelopen = lijst.filter((x) => loopKm(x) > 0);
+  const zones = ZONES.map((z) => ({ ...z, km: 0 }));
+  let kmMetTijd = 0, secMetTijd = 0, snelste = 0;
+  const tempoReeks = [];
+
+  for (const x of gelopen) {
+    const k = invoerKm(x), s = loopSec(x);
+    if (k > 0 && s > 0) {
+      const p = s / k;
+      kmMetTijd += k;
+      secMetTijd += s;
+      snelste = snelste ? Math.min(snelste, p) : p;
+      zones.find((z) => p < z.tot).km += k;
+      tempoReeks.push({ datum: x.datum, tempo: p });
+    }
+  }
+
+  const afstand = som(gelopen, loopKm);
+  const verwacht = lijst.filter((x) => x.datum <= vandaag);
+  return {
+    lijst, gelopen, afstand,
+    tijd: som(gelopen, loopSec),
+    tempo: kmMetTijd ? secMetTijd / kmMetTijd : 0,
+    klaar: lijst.filter(isKlaar).length,
+    geplandKm: som(lijst, (x) => x.t.km),
+    langste: Math.max(0, ...gelopen.map(loopKm)),
+    gemAfstand: gelopen.length ? afstand / gelopen.length : 0,
+    snelste,
+    naleving: verwacht.length ? (verwacht.filter(isKlaar).length / verwacht.length) * 100 : null,
+    zones, zonesKm: kmMetTijd, tempoReeks,
+  };
+}
+
+/*
+ * Reeks (streak): aantal trainingen op rij voltooid, zonder gemiste training ertussen.
+ * Telt alle trainingen die al voorbij zijn of al zijn afgevinkt. Een training van
+ * vandaag die nog open staat, breekt de reeks niet.
+ */
+function reeks() {
+  const relevant = alle().filter((x) => isKlaar(x) || x.datum < vandaag);
+  let huidig = 0, langste = 0, sinds = null;
+  for (const x of relevant) {
+    if (isKlaar(x)) {
+      if (!huidig) sinds = x.datum;
+      huidig++;
+      langste = Math.max(langste, huidig);
+    } else {
+      huidig = 0;
+      sinds = null;
+    }
+  }
+  return { huidig, langste, sinds, gestart: relevant.length > 0 };
+}
+
+/*
+ * Racevoorspelling met de formule van Riegel: T2 = T1 × (D2 / D1)^1,06.
+ * Gebruikt je snelste ingevulde loop van minimaal 3 km (km én tijd ingevuld)
+ * uit de 4 weken (28 dagen) tot en met 'opDag'. Zo beweegt de voorspelling mee
+ * met je huidige vorm: oude lopen vallen er na 4 weken vanzelf uit.
+ */
+const VENSTER = 28;
+
+function geldigeLopen(tot) {
+  return alle().filter((x) => x.t.soort !== 'wedstrijd' && x.datum <= tot && invoerKm(x) >= 3 && loopSec(x) > 0);
+}
+
+function voorspelling(opDag = vandaag) {
+  const wedstrijd = alle().find((x) => x.t.soort === 'wedstrijd');
+  const afstand = wedstrijd ? wedstrijd.t.km : leesGetal(schema.wedstrijd.afstand);
+  let lopen = geldigeLopen(opDag);
+  let anker = opDag, oud = false;
+
+  // Geen loop in de laatste 4 weken? Dan de 4 weken rond je laatst ingevulde loop gebruiken.
+  if (lopen.length && !lopen.some((x) => x.datum > opDag - VENSTER)) {
+    anker = lopen[lopen.length - 1].datum;
+    oud = true;
+  }
+  lopen = lopen.filter((x) => x.datum > anker - VENSTER && x.datum <= anker);
+
+  let beste = null;
+  for (const x of lopen) {
+    const k = invoerKm(x), s = loopSec(x);
+    const tijd = s * Math.pow(afstand / k, 1.06);
+    if (!beste || tijd < beste.tijd) beste = { tijd, x, km: k, sec: s };
+  }
+  return beste && { ...beste, afstand, tempo: beste.tijd / afstand, aantal: lopen.length, oud, anker };
+}
+
+// Voorspelde eindtijd aan het eind van elke week tot nu toe (voor het verlooplijntje)
+function voorspellingVerloop() {
+  const punten = [];
+  for (let w = 0; w <= huidigeWeek(); w++) {
+    const eind = Math.min(start + w * 7 + 6, vandaag);
+    if (eind < start) continue;
+    const lopen = geldigeLopen(eind).filter((x) => x.datum > eind - VENSTER);
+    if (!lopen.length) continue;
+    punten.push({ w, tijd: voorspelling(eind).tijd });
+  }
+  return punten;
+}
+
+// Persoonlijke records over het hele schema
+function records() {
+  const gelopen = alle().filter((x) => loopKm(x) > 0);
+  const metTempo = gelopen.filter((x) => invoerKm(x) >= 3 && loopSec(x) > 0);
+  const max = (lijst, f) => lijst.reduce((a, b) => (f(b) > f(a) ? b : a), lijst[0]);
+  const weken = schema.weken.map((_, i) => ({ w: i, km: som(trainingenVan(i), loopKm) }));
+  const besteWeek = max(weken, (w) => w.km);
+  const metTijd = gelopen.filter((x) => loopSec(x) > 0);
+  return {
+    langste: gelopen.length ? max(gelopen, loopKm) : null,
+    snelste: metTempo.length ? max(metTempo, (x) => -loopSec(x) / invoerKm(x)) : null,
+    langsteTijd: metTijd.length ? max(metTijd, loopSec) : null,
+    besteWeek: besteWeek.km > 0 ? besteWeek : null,
+    reeks: reeks().langste,
+  };
+}
+
+/* ---------- Kleine bouwstenen ---------- */
+
+const menuKnop = () => `<button class="avatar-knop" type="button" data-menu aria-label="Menu en instellingen"><span class="avatar">${esc(initiaal())}</span></button>`;
+const initiaal = () => (schema.naam ? schema.naam.trim().charAt(0).toUpperCase() : 'H');
+
+function paginaKop(titel, sub, kunstZaad) {
+  return `<header class="paginakop">
+    <div class="kop-kunst" aria-hidden="true">${bergen(kunstZaad, { top: 0.22, onder: 0.5 })}</div>
+    <div class="kopbalk">${menuKnop()}</div>
+    <h1 class="paginatitel">${titel}</h1>
+    ${sub ? `<p class="sub">${sub}</p>` : ''}
+  </header>`;
+}
+
+function segment(naam, opties, actief) {
+  return `<div class="segment" role="tablist">${opties.map(([waarde, label]) =>
+    `<button type="button" role="tab" data-${naam}="${waarde}" aria-selected="${waarde === actief}">${label}</button>`).join('')}</div>`;
+}
+
+const checkKnop = (x, extra = '') => `<button class="check${isKlaar(x) ? ' aan' : ''}${extra}" type="button" data-check="${x.id}" aria-pressed="${isKlaar(x)}" aria-label="${isKlaar(x) ? 'Afvinken ongedaan maken' : 'Afvinken'}: ${esc(x.t.titel)} ${kort(x.datum)}">${ico('check')}</button>`;
+
+function statusLabels(x) {
+  const l = [];
+  if (x.datum === vandaag) l.push('<span class="tag tag-licht">Vandaag</span>');
+  if (!isKlaar(x) && x.datum < vandaag) l.push('<span class="tag tag-gemist">Gemist</span>');
+  if (x.dag !== x.standaard) l.push('<span class="tag">Verplaatst</span>');
+  return l.join('');
+}
+
+const titelVan = (x) => (x.t.soort === 'wedstrijd' ? schema.wedstrijd.naam : SOORTNAAM[x.t.soort] || x.t.titel);
+
+/*
+ * Verticale tijdlijn met dagen. Wordt gebruikt op het dashboard (compact)
+ * en in de weekweergave van het schema (met een grote kaart voor de eerstvolgende).
+ */
+function tijdlijn(dagen, { grootId = null, volgendeId = null } = {}) {
+  const lijst = alle();
+  return `<ol class="tijdlijn">${dagen.map((nr) => {
+    const op = lijst.filter((x) => x.datum === nr);
+    if (!op.length) {
+      return `<li class="tl tl-rust${nr === vandaag ? ' tl-vandaag' : ''}">
+        <span class="tl-stip"></span>
+        <div class="tl-rij"><span class="tl-datum">${lang(nr)}</span><span class="pil">Rustdag</span></div>
+      </li>`;
+    }
+    return op.map((x) => {
+      const klaar = isKlaar(x);
+      const cls = `tl tl-training${klaar ? ' tl-klaar' : ''}${x.id === volgendeId ? ' tl-volgende' : ''}${nr === vandaag ? ' tl-vandaag' : ''}`;
+      if (x.id === grootId) {
+        return `<li class="${cls} tl-groot">
+          <span class="tl-stip"></span>
+          <div class="held-kaart donker blauw">
+            <div class="kunst" aria-hidden="true">${bergen(zaadVan(x.id), { top: 0.14, onder: 0.5 })}</div>
+            <button class="held-knop" type="button" data-open="${x.id}" aria-label="Details van ${esc(titelVan(x))} openen">
+              <span class="tl-datum">${lang(nr)}</span>
+              <span class="held-km">${getal(x.t.km)}<small> km</small></span>
+              <span class="held-tempo">${esc(doelTempo(x.t))}</span>
+              <span class="held-labels"><span class="tag tag-donker">${esc(titelVan(x))}</span>${statusLabels(x)}</span>
+              <span class="rond-pijl">${ico('arrowRight')}</span>
+            </button>
+            ${checkKnop(x, ' check-licht')}
+          </div>
+        </li>`;
+      }
+      return `<li class="${cls}">
+        <span class="tl-stip"></span>
+        <div class="tl-kaart">
+          <button class="tl-knop" type="button" data-open="${x.id}" aria-label="Details van ${esc(titelVan(x))} openen">
+            <span class="tl-datum">${lang(nr)}${statusLabels(x)}</span>
+            <span class="tl-hoofd"><strong>${getal(x.t.km)} km</strong><span class="tl-soort">${esc(titelVan(x))}</span></span>
+            <span class="tl-tempo">${esc(doelTempo(x.t))}${tempo(staat.gelopen[x.id] || {}) ? ` · gelopen ${tempo(staat.gelopen[x.id])}` : ''}</span>
+          </button>
+          ${checkKnop(x)}
+        </div>
+      </li>`;
+    }).join('');
+  }).join('')}</ol>`;
+}
+
+/* ---------- Pagina: Home ---------- */
+
+function tekenHome() {
+  const lijst = alle();
+  const v = volgende();
+  const klaar = lijst.filter(isKlaar).length;
+  const pct = (klaar / lijst.length) * 100;
+  const c = cijfers(start, race);
+  const rest = lijst.filter((x) => !isKlaar(x));
   const w = schema.wedstrijd;
-  $('raceName').textContent = w.naam;
-  $('raceMeta').textContent = `${kort(race)} ${jaar(race)} · ${w.afstand}`;
+  const dagenTot = race - vandaag;
+  const tijdPct = (klem(vandaag - start, 0, race - start) / (race - start)) * 100;
 
-  const totaal = race - start;
-  const pct = (klem(vandaag - start, 0, totaal) / totaal) * 100;
-  $('trackFill').style.width = pct + '%';
-  $('trackRunner').style.left = pct + '%';
+  // Aankomende 7 dagen (vanaf vandaag of vanaf de start van het schema)
+  const eerste = Math.max(vandaag, start);
+  const dagen = [];
+  for (let d = eerste; d < eerste + 7 && d <= race; d++) dagen.push(d);
 
-  const rest = race - vandaag;
-  $('daysLeft').innerHTML =
-    rest > 1 ? `nog <strong>${rest}</strong> dagen` :
-    rest === 1 ? 'nog <strong>1</strong> dag' :
-    rest === 0 ? '<strong>Het is zover!</strong> Succes vandaag 🏁' :
-    '<strong>Gefinisht</strong> 🏁';
-  $('startLabel').textContent = 'start ' + kort(start, false);
-  $('endLabel').textContent = kort(race, false);
+  const naam = schema.naam ? esc(schema.naam) : '';
+  const countdown = dagenTot > 1 ? `Nog <strong>${dagenTot}</strong> dagen tot de wedstrijd`
+    : dagenTot === 1 ? 'Morgen is het zover'
+    : dagenTot === 0 ? '<strong>Vandaag</strong> is de wedstrijd. Succes!'
+    : 'Wedstrijd gelopen';
+
+  $('view-home').innerHTML = `
+    <header class="home-kop">
+      <div class="kop-kunst" aria-hidden="true">${bergen(11, { top: 0.1, onder: 0.48 })}</div>
+      <div class="kopbalk">${menuKnop()}</div>
+      <p class="groet">${groet()}${naam ? ',' : '.'}</p>
+      ${naam ? `<h1 class="naam">${naam}.</h1>` : ''}
+      <p class="label doel-regel">${ico('flag')}<span>${esc(w.naam)} · ${esc(w.afstand)} · ${kort(race, false)} ${jaar(race)}</span></p>
+    </header>
+
+    <div class="home-raster">
+      <div class="ha-volgende">${volgendeKaart(v)}</div>
+
+      <section class="kaart voortgang ha-voortgang" aria-label="Je voortgang">
+        <div class="vg-boven">
+          ${ring(pct, { maat: 124, label: 'voltooid' })}
+          <div class="vg-tekst">
+            <span class="label">Je voortgang</span>
+            <p class="vg-groot"><strong>${klaar}</strong> van ${lijst.length} trainingen</p>
+            <p class="sub">${rest.length ? `Nog ${rest.length} trainingen · ${km(som(rest, (x) => x.t.km))}` : 'Alle trainingen afgerond'}</p>
+            ${streakPil()}
+          </div>
+        </div>
+        <div class="tijdbalk">
+          <p class="tb-tekst">${ico('flag')}<span>${countdown}</span></p>
+          <div class="tb-spoor" aria-hidden="true">
+            <span class="tb-vul" style="width:${tijdPct}%"></span>
+            <span class="tb-loper" style="left:${tijdPct}%"></span>
+          </div>
+          <div class="tb-labels"><span>Start ${kort(start, false)}</span><span>${kort(race, false)}</span></div>
+        </div>
+      </section>
+
+      <section class="tegels ha-tegels" aria-label="Kerncijfers">
+        ${tegel('route', 'Afstand', getal(c.afstand), 'km', true)}
+        ${tegel('clock', 'Looptijd', c.tijd ? duur(c.tijd).replace(/ (min|u)$/, '') : '0', c.tijd ? (c.tijd >= 3600 ? 'u' : 'min') : 'min')}
+        ${tegel('gauge', 'Gem. tempo', c.tempo ? tempoTekst(c.tempo) : '–', c.tempo ? '/km' : '')}
+        ${tegel('circleCheck', 'Voltooid', String(klaar), `/ ${lijst.length}`)}
+      </section>
+
+      <section class="ha-aankomend" aria-label="Aankomend">
+        <div class="sectiekop"><h2>Aankomend</h2><a class="tekstlink" href="#schema">Volledig schema ${ico('arrowRight')}</a></div>
+        ${dagen.length ? tijdlijn(dagen, { volgendeId: v && v.id }) : '<p class="leeg">Het schema is afgerond. Sterk gedaan!</p>'}
+      </section>
+    </div>`;
 }
 
-function tekenWeek() {
+// Subtiele streak: hoeveel trainingen je op rij hebt voltooid
+function streakPil() {
+  const r = reeks();
+  if (!r.gestart) return '';
+  if (!r.huidig) {
+    return `<span class="streak uit" title="Een gemiste training breekt je reeks">${ico('flame')}Begin een nieuwe reeks</span>`;
+  }
+  const uitleg = `${r.huidig} ${r.huidig === 1 ? 'training' : 'trainingen'} op rij voltooid, sinds ${lang(r.sinds)}${r.langste > r.huidig ? `. Langste reeks: ${r.langste}` : ''}`;
+  return `<span class="streak" title="${uitleg}" aria-label="${uitleg}">${ico('flame')}<strong>${r.huidig}</strong> op rij<span class="streak-sinds"> · sinds ${kort(r.sinds, false)}</span></span>`;
+}
+
+function tegel(icoon, label, waarde, eenheid, accent = false) {
+  return `<div class="tegel">
+    <span class="label">${ico(icoon)}${label}</span>
+    <span class="tegel-waarde${accent ? ' accent' : ''}">${waarde}${eenheid ? `<small>${eenheid}</small>` : ''}</span>
+  </div>`;
+}
+
+function volgendeKaart(v) {
+  if (!v) {
+    const allesKlaar = alle().every(isKlaar);
+    return `<div class="volgende-kaart donker">
+      <div class="kunst" aria-hidden="true">${bergen(5, { top: 0.14, onder: 0.5 })}</div>
+      <div class="vk-inhoud">
+        <span class="label">${allesKlaar ? 'Schema voltooid' : 'Geen trainingen meer'}</span>
+        <span class="vk-datum">${allesKlaar ? 'Alles afgevinkt' : 'Klaar met het schema'}</span>
+        <span class="vk-regel">${ico('medal')}${esc(schema.wedstrijd.naam)}</span>
+      </div>
+    </div>`;
+  }
+  const est = geschatteTijd(v.t);
+  return `<button class="volgende-kaart donker" type="button" data-open="${v.id}">
+    <div class="kunst" aria-hidden="true">${bergen(zaadVan(v.id) + 3, { top: 0.14, onder: 0.5 })}</div>
+    <span class="vk-inhoud">
+      <span class="label">${v.datum === vandaag ? 'Vandaag' : 'Volgende training'}</span>
+      <span class="vk-datum">${lang(v.datum)}</span>
+      <span class="vk-regel">${ico('footprints')}${km(v.t.km)} · ${esc(doelTempo(v.t))}</span>
+      <span class="vk-meta">${esc(titelVan(v))}${est ? ` · ≈ ${duur(est)}` : ''}</span>
+    </span>
+    <span class="rond-pijl">${ico('arrowRight')}</span>
+  </button>`;
+}
+
+/* ---------- Pagina: Schema ---------- */
+
+function tekenSchema() {
+  const w = schema.wedstrijd;
+  let inhoud = '';
+  if (ui.schemaTab === 'week') inhoud = schemaWeek();
+  else if (ui.schemaTab === 'maand') inhoud = schemaMaand();
+  else inhoud = schemaAlles();
+
+  $('view-schema').innerHTML = `
+    ${paginaKop('Trainingsschema', `${esc(w.naam)} · ${esc(w.afstand)} · ${schema.weken.length} weken`, 23)}
+    ${segment('schematab', [['week', 'Week'], ['maand', 'Maand'], ['alles', 'Alles']], ui.schemaTab)}
+    <div class="tab-inhoud">${inhoud}</div>`;
+}
+
+function schemaWeek() {
   const n = schema.weken.length;
-  const eerste = start + week * 7;
-  const label = schema.weken[week].label;
-  const items = trainingenVan(week);
-  const gedaan = items.filter((x) => staat.klaar[x.id]).length;
-
-  $('weekTitle').textContent = `Week ${week + 1} van ${n}`;
-  $('weekMeta').textContent = `${kort(eerste, false)} – ${kort(eerste + 6, false)}${label ? ' · ' + label : ''}`;
+  const eerste = start + ui.week * 7;
+  const items = trainingenVan(ui.week);
+  const gedaan = items.filter(isKlaar).length;
   const compleet = gedaan === items.length;
-  $('weekDone').innerHTML = `${compleet ? `<span class="vink-ico">${VINK}</span>` : ''}${gedaan}/${items.length} voltooid`;
-  $('weekDone').classList.toggle('compleet', compleet);
-  $('weekDone').classList.remove('pop');
-  $('prevWeek').disabled = week === 0;
-  $('nextWeek').disabled = week === n - 1;
-  $('thisWeek').hidden = week === huidigeWeek();
+  const label = schema.weken[ui.week].label;
+  const groot = items.find((x) => !isKlaar(x) && x.datum >= vandaag);
+  const v = volgende();
+  const dagen = Array.from({ length: 7 }, (_, i) => eerste + i);
 
-  $('cards').innerHTML = items.map((x) => kaart(x, eerste)).join('');
+  return `
+    <div class="weeknav">
+      <button class="icoknop" type="button" data-weekstap="-1" aria-label="Vorige week"${ui.week === 0 ? ' disabled' : ''}>${ico('chevronLeft')}</button>
+      <div class="wn-midden">
+        <span class="wn-titel">Week ${ui.week + 1}<span class="wn-van"> / ${n}</span></span>
+        <span class="sub">${kort(eerste, false)} – ${kort(eerste + 6, false)}${label ? ` · ${esc(label)}` : ''}</span>
+      </div>
+      <button class="icoknop" type="button" data-weekstap="1" aria-label="Volgende week"${ui.week === n - 1 ? ' disabled' : ''}>${ico('chevronRight')}</button>
+    </div>
+    <div class="weekstatus">
+      <span class="weekteller${compleet ? ' compleet' : ''}">${compleet ? `<span class="vink-rond">${ico('check')}</span>` : ''}${gedaan}/${items.length} voltooid</span>
+      <span class="sub">· ${km(som(items, (x) => x.t.km))} gepland</span>
+      ${ui.week !== huidigeWeek() ? '<button class="chip" type="button" data-naarnu>Naar deze week</button>' : ''}
+    </div>
+    ${tijdlijn(dagen, { grootId: groot && groot.id, volgendeId: v && v.id })}
+    <div class="voet-kunst" aria-hidden="true">${bergen(31 + ui.week, { top: 0.3, onder: 0.6 })}</div>`;
 }
+
+function schemaMaand() {
+  const [j, m] = ui.maand;
+  const eerste = Date.UTC(j, m, 1) / 864e5;
+  const laatste = Date.UTC(j, m + 1, 0) / 864e5;
+  const lijst = alle();
+  const inMaand = lijst.filter((x) => x.datum >= eerste && x.datum <= laatste);
+  const minM = [jaar(start), datumVan(start).getUTCMonth()];
+  const maxM = [jaar(race), datumVan(race).getUTCMonth()];
+  const isMin = j === minM[0] && m === minM[1];
+  const isMax = j === maxM[0] && m === maxM[1];
+
+  let cellen = '';
+  for (let i = 0; i < weekdag(eerste); i++) cellen += '<span class="dag leeg"></span>';
+  for (let d = eerste; d <= laatste; d++) {
+    const op = lijst.filter((x) => x.datum === d);
+    const binnen = d >= start && d <= race;
+    const stippen = op.map((x) => {
+      const s = isKlaar(x) ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open';
+      return `<i class="stip ${s}${x.t.soort === 'wedstrijd' ? ' race' : ''}"></i>`;
+    }).join('');
+    const cls = `dag${binnen ? '' : ' buiten'}${d === vandaag ? ' vandaag' : ''}${op.length ? ' heeft' : ''}`;
+    const nr = datumVan(d).getUTCDate();
+    cellen += op.length
+      ? `<button type="button" class="${cls}" data-open="${op[0].id}" aria-label="${lang(d)}: ${op.map((x) => esc(titelVan(x)) + ' ' + km(x.t.km)).join(', ')}"><span class="dag-nr">${nr}</span><span class="dag-stippen">${stippen}</span><span class="dag-km">${getal(op[0].t.km)}</span></button>`
+      : `<span class="${cls}"><span class="dag-nr">${nr}</span></span>`;
+  }
+
+  return `
+    <div class="weeknav">
+      <button class="icoknop" type="button" data-maandstap="-1" aria-label="Vorige maand"${isMin ? ' disabled' : ''}>${ico('chevronLeft')}</button>
+      <div class="wn-midden"><span class="wn-titel">${hoofdletter(MAANDEN_LANG[m])}<span class="wn-van"> ${j}</span></span>
+        <span class="sub">${inMaand.length} trainingen · ${km(som(inMaand, (x) => x.t.km))} gepland</span></div>
+      <button class="icoknop" type="button" data-maandstap="1" aria-label="Volgende maand"${isMax ? ' disabled' : ''}>${ico('chevronRight')}</button>
+    </div>
+    <div class="kaart kalender">
+      <div class="kal-kop">${DAGEN.map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="kal-raster">${cellen}</div>
+    </div>
+    <div class="legenda"><span><i class="stip klaar"></i>Voltooid</span><span><i class="stip open"></i>Gepland</span><span><i class="stip gemist"></i>Gemist</span></div>
+    <div class="tegels drie">
+      ${tegel('circleCheck', 'Voltooid', String(inMaand.filter(isKlaar).length), `/ ${inMaand.length}`)}
+      ${tegel('route', 'Gelopen', getal(som(inMaand, loopKm)), 'km', true)}
+      ${tegel('target', 'Gepland', getal(som(inMaand, (x) => x.t.km)), 'km')}
+    </div>`;
+}
+
+function schemaAlles() {
+  const nu = huidigeWeek();
+  return `<ol class="weken-lijst">${schema.weken.map((wk, i) => {
+    const eerste = start + i * 7;
+    const items = trainingenVan(i);
+    const gedaan = items.filter(isKlaar).length;
+    const stippen = items.map((x) => `<i class="stip ${isKlaar(x) ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open'}"></i>`).join('');
+    return `<li><button type="button" class="week-rij${i === nu ? ' nu' : ''}" data-naarweek="${i}">
+      <span class="wr-nr">${String(i + 1).padStart(2, '0')}</span>
+      <span class="wr-tekst">
+        <span class="wr-titel">Week ${i + 1}${i === nu ? ' <span class="tag tag-blauw">Nu</span>' : ''}${wk.label ? ` <span class="tag">${esc(wk.label)}</span>` : ''}</span>
+        <span class="sub">${kort(eerste, false)} – ${kort(eerste + 6, false)} · ${km(som(items, (x) => x.t.km))}</span>
+      </span>
+      <span class="wr-stippen" aria-label="${gedaan} van ${items.length} voltooid">${stippen}</span>
+    </button></li>`;
+  }).join('')}</ol>`;
+}
+
+/* ---------- Pagina: Statistieken ---------- */
+
+function tekenStats() {
+  const p = periode(ui.statsTab);
+  const c = cijfers(p.van, p.tot);
+  const lijst = alle();
+
+  // Vergelijking met de vorige periode
+  let vergelijking = '';
+  if (ui.statsTab !== 'alles') {
+    const vp = periode(ui.statsTab, -1);
+    const vc = cijfers(vp.van, vp.tot);
+    if (vc.afstand > 0) {
+      const verschil = ((c.afstand - vc.afstand) / vc.afstand) * 100;
+      vergelijking = `<span class="verschil${verschil < 0 ? ' min' : ''}">${ico(verschil < 0 ? 'trendDown' : 'trendUp')}${verschil > 0 ? '+' : ''}${Math.round(verschil)}% <span>t.o.v. ${vp.vorige}</span></span>`;
+    } else {
+      vergelijking = `<span class="verschil neutraal">Geen kilometers in ${vp.vorige}</span>`;
+    }
+  }
+
+  // Cumulatieve afstand per dag: gepland (stippel) en gelopen (blauw)
+  const lengte = Math.max(1, p.tot - p.van);
+  const laatsteLoop = Math.max(0, ...c.gelopen.map((x) => x.datum));
+  const eind = Math.min(p.tot, Math.max(vandaag, laatsteLoop));
+  const plan = [], echt = [], scrub = [];
+  let cp = 0, ce = 0;
+  for (let d = p.van; d <= p.tot; d++) {
+    const op = lijst.filter((x) => x.datum === d);
+    cp += som(op, (x) => x.t.km);
+    ce += som(op, loopKm);
+    const x = (d - p.van) / lengte;
+    plan.push([x, cp]);
+    if (d <= eind) {
+      echt.push([x, ce]);
+      const vandaagGelopen = som(op, loopKm);
+      scrub.push({
+        html: `${getal(ce)}<small> km</small>`,
+        label: `t/m ${kort(d)} · ${km(cp)} gepland${vandaagGelopen ? ` · +${km(vandaagGelopen)}` : ''}`,
+      });
+    }
+  }
+
+  // Tempoverdeling
+  const zones = c.zonesKm ? verdeling(c.zones.map((z) => ({ label: z.label, pct: (z.km / c.zonesKm) * 100 }))) : '';
+
+  // Wekelijks volume over het hele schema
+  const nu = huidigeWeek();
+  const weekItems = schema.weken.map((_, i) => {
+    const items = trainingenVan(i);
+    return { label: String(i + 1), waarde: som(items, loopKm), plan: som(items, (x) => x.t.km), actief: i === nu };
+  });
+
+  // Tempo over tijd (hele schema)
+  const reeks = cijfers(start, race).tempoReeks;
+
+  // Consistentie: per week per training een vakje
+  const verwacht = lijst.filter((x) => x.datum <= vandaag);
+  const consistent = verwacht.length ? Math.round((verwacht.filter(isKlaar).length / verwacht.length) * 100) : null;
+
+  $('view-stats').innerHTML = `
+    ${paginaKop('Statistieken', `${hoofdletter(p.label)}`, 47)}
+    ${segment('statstab', [['week', 'Week'], ['maand', 'Maand'], ['alles', 'Heel schema']], ui.statsTab)}
+
+    <div class="stats-raster tab-inhoud">
+      <section class="stats-held donker" aria-label="Totale afstand">
+        <div class="sh-vlak" data-scrub-vlak>
+          <div class="sh-boven">
+            <span class="label">Totale afstand</span>
+            <p class="sh-getal" data-scrub-waarde>${getal(c.afstand)}<small> km</small></p>
+            <p class="sh-plan" data-scrub-label>van ${km(c.geplandKm)} gepland</p>
+            ${vergelijking}
+          </div>
+          ${lijnGrafiek([{ punten: plan, soort: 'plan' }, { punten: echt, soort: 'hoofd' }], { hoogte: 150, scrub })}
+        </div>
+        <div class="sh-strip">
+          <div>${ico('timer')}<strong>${c.tempo ? tempoTekst(c.tempo) : '–'}<small>${c.tempo ? ' /km' : ''}</small></strong><span>Gem. tempo</span></div>
+          <div>${ico('clock')}<strong>${c.tijd ? duur(c.tijd) : '–'}</strong><span>Looptijd</span></div>
+          <div>${ico('circleCheck')}<strong>${c.klaar}<small> / ${c.lijst.length}</small></strong><span>Trainingen</span></div>
+        </div>
+        ${c.gelopen.length ? '' : '<p class="sh-leeg">Nog geen gelopen trainingen in deze periode.</p>'}
+      </section>
+
+      <section class="tegels stats-tegels" aria-label="Meer cijfers">
+        ${tegel('route', 'Gem. afstand', c.gemAfstand ? getal(c.gemAfstand) : '–', c.gemAfstand ? 'km' : '')}
+        ${tegel('mountain', 'Langste loop', c.langste ? getal(c.langste) : '–', c.langste ? 'km' : '')}
+        ${tegel('zap', 'Snelste tempo', c.snelste ? tempoTekst(c.snelste) : '–', c.snelste ? '/km' : '', true)}
+        ${tegel('target', 'Naleving', c.naleving === null ? '–' : String(Math.round(c.naleving)), c.naleving === null ? '' : '%')}
+      </section>
+
+      ${raceKaart()}
+      ${recordKaart()}
+
+      <section class="kaart grafiek-kaart" aria-label="Tempoverdeling">
+        <div class="gk-kop"><h2>Tempoverdeling</h2><span class="sub">per km</span></div>
+        ${zones || '<p class="leeg">Vul bij een training je gelopen km én tijd in om je tempoverdeling te zien.</p>'}
+      </section>
+
+      <section class="kaart grafiek-kaart" aria-label="Wekelijks volume">
+        <div class="gk-kop"><h2>Wekelijks volume</h2><span class="legenda-mini"><i class="lm-blauw"></i>gelopen <i class="lm-plan"></i>gepland</span></div>
+        ${staafGrafiek(weekItems, { hoogte: 130 })}
+        <p class="as-label">week</p>
+      </section>
+
+      <section class="kaart grafiek-kaart" aria-label="Tempo over tijd">
+        <div class="gk-kop"><h2>Tempo over tijd</h2><span class="sub">hele schema</span></div>
+        ${reeks.length >= 2 ? tempoGrafiek(reeks) : '<p class="leeg">Na twee trainingen met ingevulde km en tijd zie je hier hoe je tempo zich ontwikkelt.</p>'}
+      </section>
+
+      <section class="kaart grafiek-kaart" aria-label="Consistentie">
+        <div class="gk-kop"><h2>Consistentie</h2><span class="sub">${consistent === null ? 'nog niet gestart' : `${consistent}% tot nu toe`}</span></div>
+        <div class="consistentie">${schema.weken.map((_, i) => `<div class="cs-week${i === nu ? ' nu' : ''}" title="Week ${i + 1}">${trainingenVan(i).map((x) =>
+          `<i class="${isKlaar(x) ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open'}"></i>`).join('')}<span>${i + 1}</span></div>`).join('')}</div>
+      </section>
+    </div>`;
+}
+
+// Racevoorspelling: eindtijd, tempo en snelheid
+function raceKaart() {
+  const v = voorspelling();
+  const w = schema.wedstrijd;
+  const kop = `<div class="gk-kop"><h2>Racevoorspelling</h2><span class="sub">${esc(w.afstand)} · ${kort(race, false)}</span></div>`;
+  if (!v) {
+    return `<section class="kaart grafiek-kaart race-kaart" aria-label="Racevoorspelling">${kop}
+      <p class="leeg">Vul bij een training van minimaal 3 km je gelopen km én tijd in. Dan rekent de app je verwachte eindtijd uit.</p>
+    </section>`;
+  }
+  return `<section class="kaart grafiek-kaart race-kaart" aria-label="Racevoorspelling">${kop}
+    ${raceHoofd(v)}
+    <div class="rv-cijfers">
+      <div><span class="label">${ico('timer')}Tempo</span><strong>${tempoTekst(v.tempo)}<small> /km</small></strong></div>
+      <div><span class="label">${ico('gauge')}Snelheid</span><strong>${getal(3600 / v.tempo)}<small> km/u</small></strong></div>
+    </div>
+  </section>`;
+}
+
+// Verwachte eindtijd, met eronder hoeveel sneller/langzamer sinds de eerste week
+function raceHoofd(v) {
+  const p = voorspellingVerloop();
+  const verschil = p.length >= 2 ? p[p.length - 1].tijd - p[0].tijd : 0;
+  const trend = Math.abs(verschil) < 1 ? '' : verschil < 0
+    ? `<span class="verschil">${ico('trendUp')}${klok(-verschil)} sneller <span>sinds week ${p[0].w + 1}</span></span>`
+    : `<span class="verschil min">${ico('trendDown')}${klok(verschil)} langzamer <span>sinds week ${p[0].w + 1}</span></span>`;
+  return `<div class="rv-hoofd">
+    <span class="label">${ico('flag')}Verwachte eindtijd</span>
+    <p class="rv-tijd">${klok(v.tijd)}</p>
+    ${trend}
+  </div>`;
+}
+
+// Beste prestaties over het hele schema
+function recordKaart() {
+  const r = records();
+  const rij = (icoon, label, waarde, sub) => `<li>
+    <span class="rc-ico">${ico(icoon)}</span>
+    <span class="rc-tekst"><span class="rc-label">${label}</span><span class="rc-sub">${sub}</span></span>
+    <strong class="rc-waarde">${waarde}</strong></li>`;
+  const rijen = [
+    r.langste && rij('mountain', 'Langste loop', km(loopKm(r.langste)), `${kort(r.langste.datum)} · ${esc(titelVan(r.langste))}`),
+    r.snelste && rij('zap', 'Snelste tempo', `${tempoTekst(loopSec(r.snelste) / invoerKm(r.snelste))} /km`, `${kort(r.snelste.datum)} · ${km(invoerKm(r.snelste))}`),
+    r.langsteTijd && rij('clock', 'Langste looptijd', klok(loopSec(r.langsteTijd)), `${kort(r.langsteTijd.datum)} · ${km(loopKm(r.langsteTijd))}`),
+    r.besteWeek && rij('route', 'Beste week', km(r.besteWeek.km), `week ${r.besteWeek.w + 1}`),
+    r.reeks > 1 && rij('flame', 'Langste reeks', `${r.reeks}×`, 'trainingen op rij voltooid'),
+  ].filter(Boolean);
+  return `<section class="kaart grafiek-kaart" aria-label="Beste prestaties">
+    <div class="gk-kop"><h2>Beste prestaties</h2><span class="sub">hele schema</span></div>
+    ${rijen.length ? `<ul class="records">${rijen.join('')}</ul>` : '<p class="leeg">Je eerste records verschijnen hier zodra je trainingen afvinkt.</p>'}
+  </section>`;
+}
+
+function tempoGrafiek(reeks) {
+  const van = reeks[0].datum, tot = reeks[reeks.length - 1].datum;
+  const punten = reeks.map((r) => [tot === van ? 0 : (r.datum - van) / (tot - van), r.tempo]);
+  const snel = Math.min(...reeks.map((r) => r.tempo));
+  const traag = Math.max(...reeks.map((r) => r.tempo));
+  return `<div class="tempo-graf">
+    <div class="tg-as"><span>${tempoTekst(snel)}</span><span>${tempoTekst(traag)}</span></div>
+    ${lijnGrafiek([{ punten, soort: 'hoofd' }], { hoogte: 110, omgekeerd: true })}
+  </div>
+  <div class="tb-labels"><span>${kort(van, false)}</span><span>${kort(tot, false)}</span></div>`;
+}
+
+/* ---------- Trainingsdetails ---------- */
+
+const detail = $('detail');
+
+function openDetail(id) {
+  ui.detail = id;
+  tekenDetail();
+  if (!detail.open) detail.showModal();
+  detail.querySelector('.sheet-binnen').scrollTop = 0;
+}
+
+function tekenDetail() {
+  const x = vind(ui.detail);
+  if (!x) return;
+  const { t } = x;
+  const klaar = isKlaar(x);
+  const g = staat.gelopen[x.id] || {};
+  const est = geschatteTijd(t);
+  const eerste = start + x.w * 7;
+
+  const stappen = t.stappen.map((s) => `
+    <li>
+      <div class="stap-hoofd"><span class="stap-titel">${esc(s.titel)}</span><span class="stap-detail">${esc(s.detail || '')}</span></div>
+      ${schema.rustigTempo && /rustig/i.test(s.detail || '') ? `<span class="stap-noot">${esc(schema.rustigTempo)}</span>` : ''}
+      ${s.rust ? `<span class="stap-rust">${esc(s.rust)}</span>` : ''}
+    </li>`).join('');
+
+  const opties = DAGEN.map((_, i) => `<option value="${i + 1}"${i + 1 === x.dag ? ' selected' : ''}>${kort(eerste + i)}${i + 1 === x.standaard ? ' (standaard)' : ''}</option>`).join('');
+
+  $('detailInhoud').innerHTML = `
+    <div class="detail-held donker">
+      <div class="kunst" aria-hidden="true">${bergen(zaadVan(x.id) + 9, { top: 0.12, onder: 0.48 })}</div>
+      <div class="dh-balk"><span class="greep" aria-hidden="true"></span><button class="icoknop" type="button" data-sluit aria-label="Sluiten">${ico('x')}</button></div>
+      <span class="label">${esc(SOORTNAAM[t.soort] || t.titel)} · Week ${x.w + 1}</span>
+      <h2 class="dh-titel">${esc(t.soort === 'wedstrijd' ? schema.wedstrijd.naam : t.titel)}</h2>
+      <p class="dh-km">${getal(t.km)}<small> km</small></p>
+      <p class="dh-tempo">${esc(doelTempo(t))}</p>
+      <div class="dh-labels">${statusLabels(x)}${klaar ? '<span class="tag tag-blauw">Voltooid</span>' : ''}</div>
+      <div class="dh-tegels">
+        <div><span class="label">${ico('clock')}Geschatte tijd</span><strong>${est ? '≈ ' + duur(est) : '–'}</strong></div>
+        <div><span class="label">${ico('calendar')}Datum</span><strong>${lang(x.datum)}</strong></div>
+      </div>
+    </div>
+
+    <div class="detail-body">
+      <h3 class="sectietitel">Opbouw</h3>
+      <ol class="stappen">${stappen}</ol>
+      ${routeBlok(t)}
+
+      <h3 class="sectietitel">Jouw loop</h3>
+      <div class="velden">
+        <label>Gelopen km<input class="veld" data-veld="km" inputmode="decimal" placeholder="${getal(t.km)}" value="${esc(g.km || '')}"></label>
+        <label>Tijd<input class="veld" data-veld="tijd" inputmode="numeric" placeholder="u:mm:ss" value="${esc(g.tijd || '')}"></label>
+      </div>
+      <p class="tempo-regel">${tempoRegel(g)}</p>
+      ${t.vasteDag ? '' : `<label class="verplaats">${ico('move')}Verplaats naar<select class="veld" data-standaard="${x.standaard}">${opties}</select></label>`}
+
+      <button class="knop groot${klaar ? '' : ' primair'}" type="button" data-check="${x.id}">
+        ${klaar ? ico('undo') + 'Voltooiing ongedaan maken' : ico('circleCheck') + 'Markeer als voltooid'}
+      </button>
+    </div>`;
+}
+
+const tempoRegel = (g) => (tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
 
 /* ---------- Komoot-route bij een training ---------- */
 
@@ -168,10 +942,10 @@ function routeBlok(t) {
   if (!routes.length) {
     const zoek = 'https://duckduckgo.com/?q=' + encodeURIComponent(`komoot hardlopen rond ${p} ${Math.round(t.km)} km`);
     return `<a class="route" href="${zoek}" target="_blank" rel="noopener">
-      <span class="route-ico" aria-hidden="true">🗺️</span>
+      <span class="route-ico">${ico('map')}</span>
       <span class="route-tekst"><span class="route-naam">Zoek een Komoot-route rond ${esc(p)}</span>
       <span class="route-info">ongeveer ${km(t.km)}</span></span>
-      <span class="route-pijl" aria-hidden="true">↗</span></a>`;
+      <span class="route-pijl">${ico('arrowUpRight')}</span></a>`;
   }
 
   // De route waarvan de afstand het dichtst bij de training ligt
@@ -181,207 +955,260 @@ function routeBlok(t) {
     : verschil > 0 ? `${km(verschil)} langer dan je training`
     : `${km(-verschil)} korter dan je training`;
   return `<a class="route" href="${esc(r.url)}" target="_blank" rel="noopener">
-    <span class="route-ico" aria-hidden="true">🗺️</span>
+    <span class="route-ico">${ico('map')}</span>
     <span class="route-tekst"><span class="route-naam">${esc(r.naam)}</span>
     <span class="route-info">Komoot · ${km(r.km)} · ${uitleg}</span></span>
-    <span class="route-pijl" aria-hidden="true">↗</span></a>`;
+    <span class="route-pijl">${ico('arrowUpRight')}</span></a>`;
 }
 
-const kmRegel = (t, g) => km(t.km) + (tempo(g) ? ' · tempo ' + tempo(g) : '');
-const tempoRegel = (g) => (tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
+/* ---------- Tekenen en navigeren ---------- */
 
-function kaart({ id, t, dag, standaard, datum }, eerste) {
-  const klaar = !!staat.klaar[id];
-  const isVandaag = datum === vandaag;
-  const gemist = !klaar && datum < vandaag;
-  const raceVandaag = isVandaag && t.soort === 'wedstrijd';
-  const isOpen = open.has(id);
-  const g = staat.gelopen[id] || {};
+const VIEWS = { home: 'view-home', schema: 'view-schema', stats: 'view-stats' };
+const HASH = { '#home': 'home', '#schema': 'schema', '#statistieken': 'stats' };
 
-  const stappen = t.stappen.map((s) => `
-    <li>
-      <div class="step-main"><span class="step-title">${esc(s.titel)}</span><span class="step-detail">${esc(s.detail || '')}</span></div>
-      ${schema.rustigTempo && /rustig/i.test(s.detail || '') ? `<span class="step-noot">${esc(schema.rustigTempo)}</span>` : ''}
-      ${s.rust ? `<span class="step-rust">${esc(s.rust)}</span>` : ''}
-    </li>`).join('');
-
-  const opties = DAGEN.map((_, i) => `<option value="${i + 1}"${i + 1 === dag ? ' selected' : ''}>${kort(eerste + i)}${i + 1 === standaard ? ' (standaard)' : ''}</option>`).join('');
-
-  return `
-  <article class="card soort-${esc(t.soort)}${klaar ? ' done' : ''}${isVandaag ? ' today' : ''}${raceVandaag ? ' race-vandaag' : ''}" data-id="${id}">
-    <div class="card-head">
-      <button class="card-toggle" aria-expanded="${isOpen}">
-        <span class="date">${isVandaag ? '<span class="badge">Vandaag</span>' : ''}<span class="date-text">${kort(datum)}</span>${gemist ? '<span class="gemist" role="img" aria-label="gemist"></span>' : ''}${dag !== standaard ? '<span class="moved">verplaatst</span>' : ''}</span>
-        <span class="title">${esc(raceVandaag ? schema.wedstrijd.naam : t.titel)}</span>
-        <span class="km">${kmRegel(t, g)}</span>
-      </button>
-      <button class="check" aria-pressed="${klaar}" aria-label="${klaar ? 'Afvinken ongedaan maken' : 'Afvinken'}">${VINK}</button>
-    </div>
-    <div class="card-body"${isOpen ? '' : ' hidden'}>
-      <ol class="steps">${stappen}</ol>
-      ${routeBlok(t)}
-      <div class="fields">
-        <label>Gelopen km<input data-veld="km" inputmode="decimal" placeholder="${t.km.toLocaleString('nl-NL')}" value="${esc(g.km || '')}"></label>
-        <label>Tijd<input data-veld="tijd" placeholder="u:mm:ss" value="${esc(g.tijd || '')}"></label>
-      </div>
-      <p class="tempo-regel">${tempoRegel(g)}</p>
-      ${t.vasteDag ? '' : `<label class="move">Verplaats naar<select data-standaard="${standaard}">${opties}</select></label>`}
-    </div>
-  </article>`;
+function tekenPagina(nieuw = false) {
+  for (const [naam, id] of Object.entries(VIEWS)) {
+    const el = $(id);
+    el.hidden = naam !== ui.pagina;
+    if (naam === ui.pagina) el.classList.toggle('animeer', nieuw);
+  }
+  document.querySelectorAll('[data-pagina]').forEach((a) => {
+    if (a.dataset.pagina === ui.pagina) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (ui.pagina === 'home') tekenHome();
+  else if (ui.pagina === 'schema') tekenSchema();
+  else tekenStats();
 }
 
 function teken() {
-  tekenKop();
-  tekenWeek();
+  tekenPagina();
+  if (detail.open) tekenDetail();
 }
 
-/* ---------- Bediening ---------- */
+function naarPagina() {
+  ui.pagina = HASH[location.hash] || 'home';
+  tekenPagina(true);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', naarPagina);
 
-$('prevWeek').onclick = () => { week = klem(week - 1, 0, schema.weken.length - 1); tekenWeek(); };
-$('nextWeek').onclick = () => { week = klem(week + 1, 0, schema.weken.length - 1); tekenWeek(); };
-$('thisWeek').onclick = () => { week = huidigeWeek(); tekenWeek(); };
+/* ---------- Afvinken + vieringen ---------- */
 
-$('cards').addEventListener('click', (e) => {
-  const card = e.target.closest('.card');
-  if (!card) return;
-  const id = card.dataset.id;
+function wisselKlaar(id) {
+  const x = vind(id);
+  if (!x) return;
+  if (staat.klaar[id]) delete staat.klaar[id];
+  else staat.klaar[id] = true;
+  bewaar();
+  teken();
+  if (!staat.klaar[id]) return;
 
-  if (e.target.closest('.check')) {
-    if (staat.klaar[id]) delete staat.klaar[id];
-    else staat.klaar[id] = true;
-    bewaar();
-    tekenWeek();
-    if (!staat.klaar[id]) return;
-
-    const isRace = trainingenVan(week).find((x) => x.id === id).t.soort === 'wedstrijd';
-    const weekKlaar = $('weekDone').classList.contains('compleet');
-    if (isRace) finish();
-    else if (weekKlaar) { tril([20, 80, 40]); vier(); }
-    else tril(25);
-  } else if (e.target.closest('.card-toggle')) {
-    if (open.has(id)) open.delete(id);
-    else open.add(id);
-    tekenWeek();
+  document.querySelectorAll(`[data-check="${id}"]`).forEach((el) => el.classList.add('pop'));
+  if (x.t.soort === 'wedstrijd') return finish();
+  if (trainingenVan(x.w).every(isKlaar)) {
+    tril([20, 80, 40]);
+    toast(`Week ${x.w + 1} voltooid`, 'Alle trainingen van deze week zijn klaar.');
+  } else {
+    tril(25);
   }
-});
+}
 
-// Kleine viering als alle trainingen van de week klaar zijn
-function vier() {
-  const el = $('weekDone');
-  el.classList.remove('pop');
-  void el.offsetWidth; // animatie opnieuw laten starten
-  el.classList.add('pop');
-
-  const kleuren = ['--done', '--rustig', '--interval', '--tempo', '--lang'];
-  const burst = document.createElement('span');
-  burst.className = 'burst';
-  burst.innerHTML = '<i class="ring"></i>' + Array.from({ length: 10 }, (_, i) =>
-    `<i class="deeltje" style="--hoek:${i * 36}deg;--kleur:var(${kleuren[i % 5]})"></i>`).join('');
-  el.querySelector('.vink-ico').append(burst);
-  setTimeout(() => burst.remove(), 800);
+function toast(titel, tekst) {
+  document.querySelectorAll('.toast').forEach((el) => el.remove());
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.setAttribute('role', 'status');
+  const deeltjes = Array.from({ length: 10 }, (_, i) => `<i style="--h:${i * 36}deg"></i>`).join('');
+  el.innerHTML = `<span class="toast-ico">${ico('check')}<span class="burst">${deeltjes}</span></span>
+    <span class="toast-tekst"><strong>${esc(titel)}</strong><span>${esc(tekst)}</span></span>`;
+  (detail.open ? detail : document.body).append(el);
+  setTimeout(() => el.classList.add('weg'), 2800);
+  setTimeout(() => el.remove(), 3300);
 }
 
 // Feestelijk finishscherm als je de wedstrijd afvinkt
 function finish() {
+  if (detail.open) detail.close();
   const w = schema.wedstrijd;
   const raceId = trainingenVan(schema.weken.length - 1).find((x) => x.t.soort === 'wedstrijd').id;
   const g = staat.gelopen[raceId] || {};
-  const totaal = schema.weken.reduce((n, wk) => n + wk.trainingen.length, 0);
-  const gedaan = schema.weken.reduce((n, wk, i) =>
-    n + wk.trainingen.filter((_, j) => staat.klaar[`w${i + 1}-${j + 1}`]).length, 0);
-  const kleuren = ['--done', '--rustig', '--interval', '--tempo', '--lang', '--text'];
+  const lijst = alle();
+  const gedaan = lijst.filter(isKlaar).length;
+  const totaalKm = som(lijst, loopKm);
+  const kleuren = ['#78A9FF', '#3478E8', '#F4F4F2', '#2457B8'];
 
   const scherm = document.createElement('div');
   scherm.className = 'finish-scherm';
   scherm.innerHTML = `
-    <div class="confetti">${Array.from({ length: 40 }, (_, i) =>
-      `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.9).toFixed(2)}s;--r:${Math.floor(Math.random() * 360)}deg;--kleur:var(${kleuren[i % kleuren.length]})"></i>`).join('')}</div>
-    <div class="finish-kaart" role="dialog" aria-label="Gefinisht">
-      <div class="medaille">🏅</div>
-      <h2>Gefinisht!</h2>
-      <p>${esc(w.naam)} · ${esc(w.afstand)}</p>
-      ${g.tijd ? `<p class="finish-tijd">${esc(g.tijd)}${tempo(g) ? ' · ' + tempo(g) : ''}</p>` : ''}
-      <p class="sub">${gedaan} van ${totaal} trainingen voltooid</p>
-      <button class="btn">Sluiten</button>
+    <div class="confetti" aria-hidden="true">${Array.from({ length: 44 }, (_, i) =>
+      `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.9).toFixed(2)}s;--r:${Math.floor(Math.random() * 360)}deg;--c:${kleuren[i % 4]}"></i>`).join('')}</div>
+    <div class="finish-kaart donker" role="dialog" aria-modal="true" aria-label="Gefinisht">
+      <div class="kunst" aria-hidden="true">${bergen(99, { top: 0.3, onder: 0.62 })}</div>
+      <div class="medaille">${ico('medal')}</div>
+      <span class="label">${esc(w.naam)} · ${esc(w.afstand)}</span>
+      <h2>Gefinisht.</h2>
+      ${g.tijd ? `<p class="finish-tijd">${esc(g.tijd)}${tempo(g) ? ` · ${tempo(g)}` : ''}</p>` : ''}
+      <div class="finish-cijfers">
+        <div><strong>${gedaan}<small>/${lijst.length}</small></strong><span>trainingen</span></div>
+        <div><strong>${getal(totaalKm, 0)}<small> km</small></strong><span>gelopen</span></div>
+      </div>
+      <button class="knop primair groot" type="button">Sluiten</button>
     </div>`;
   scherm.onclick = () => scherm.remove();
   document.body.append(scherm);
   tril([40, 80, 40, 80, 120]);
 }
 
+/* ---------- Slepen over grafieken ----------
+ * Een [data-scrub-vlak] bevat een grafiek met data-scrub (zie lijnGrafiek) plus
+ * [data-scrub-waarde] en [data-scrub-label]. Met de muis: bewegen. Met touch:
+ * vinger horizontaal over de grafiek slepen (verticaal blijft gewoon scrollen).
+ * Bij loslaten springt alles terug naar de huidige waarde.
+ */
+let scrub = null; // { vlak, graf, data, i }
+
+function scrubNaar(vlak, clientX) {
+  const graf = vlak.querySelector('.lijngrafiek[data-scrub]');
+  if (!graf) return;
+  if (!scrub || scrub.vlak !== vlak) {
+    if (scrub) scrubStop();
+    scrub = { vlak, graf, data: JSON.parse(graf.dataset.scrub), i: -1 };
+    vlak.querySelectorAll('[data-scrub-waarde],[data-scrub-label]').forEach((el) => { el.dataset.standaard = el.innerHTML; });
+    vlak.classList.add('scrubt');
+  }
+  const r = graf.getBoundingClientRect();
+  const pct = klem(((clientX - r.left) / r.width) * 100, 0, 100);
+  let i = 0;
+  scrub.data.forEach((p, j) => { if (Math.abs(p.x - pct) < Math.abs(scrub.data[i].x - pct)) i = j; });
+  if (i === scrub.i) return;
+  scrub.i = i;
+  const p = scrub.data[i];
+  const punt = graf.querySelector('.lg-punt');
+  const gids = graf.querySelector('.lg-gids');
+  punt.style.left = p.x + '%';
+  punt.style.top = p.y + '%';
+  gids.hidden = false;
+  gids.style.left = p.x + '%';
+  const waarde = vlak.querySelector('[data-scrub-waarde]');
+  const label = vlak.querySelector('[data-scrub-label]');
+  if (waarde && p.html) waarde.innerHTML = p.html;
+  if (label && p.label) label.innerHTML = p.label;
+  if (scrub.data.length <= 30) tril(4); // klein tikje per week
+}
+
+function scrubStop() {
+  if (!scrub) return;
+  const { vlak, graf, data } = scrub;
+  const laatste = data[data.length - 1];
+  const punt = graf.querySelector('.lg-punt');
+  punt.style.left = laatste.x + '%';
+  punt.style.top = laatste.y + '%';
+  graf.querySelector('.lg-gids').hidden = true;
+  vlak.querySelectorAll('[data-standaard]').forEach((el) => { el.innerHTML = el.dataset.standaard; delete el.dataset.standaard; });
+  vlak.classList.remove('scrubt');
+  scrub = null;
+}
+
+// Het vlak hoort bij een sleepbare grafiek die onder de aanwijzer ligt
+const scrubVlak = (e) => {
+  const graf = e.target.closest('.lijngrafiek[data-scrub]');
+  return graf && graf.closest('[data-scrub-vlak]');
+};
+
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  const vlak = scrubVlak(e);
+  if (vlak) scrubNaar(vlak, e.clientX);
+});
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    const vlak = scrubVlak(e);
+    if (vlak) scrubNaar(vlak, e.clientX);
+    else scrubStop();
+  } else if (scrub) {
+    scrubNaar(scrub.vlak, e.clientX);
+  }
+});
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, (e) => { if (e.pointerType !== 'mouse') scrubStop(); }));
+document.documentElement.addEventListener('mouseleave', scrubStop);
+
+/* ---------- Bediening (één centrale klik-afhandeling) ---------- */
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-check],[data-open],[data-menu],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
+  if (!el) return;
+  const d = el.dataset;
+
+  if (d.check) return wisselKlaar(d.check);
+  if (d.open) return openDetail(d.open);
+  if ('menu' in d) return openMenu();
+  if ('sluit' in d) { const dlg = el.closest('dialog'); if (dlg) dlg.close(); return; }
+  if (d.schematab) { ui.schemaTab = d.schematab; return tekenSchemaAnimeer(); }
+  if (d.statstab) { ui.statsTab = d.statstab; tekenStats(); return animeerTab(); }
+  if (d.weekstap) { ui.week = klem(ui.week + Number(d.weekstap), 0, schema.weken.length - 1); return tekenSchema(); }
+  if (d.maandstap) {
+    const n = new Date(Date.UTC(ui.maand[0], ui.maand[1] + Number(d.maandstap), 1));
+    ui.maand = [n.getUTCFullYear(), n.getUTCMonth()];
+    return tekenSchema();
+  }
+  if ('naarnu' in d) { ui.week = huidigeWeek(); return tekenSchema(); }
+  if (d.naarweek) { ui.week = Number(d.naarweek); ui.schemaTab = 'week'; tekenSchemaAnimeer(); window.scrollTo(0, 0); }
+});
+
+function tekenSchemaAnimeer() { tekenSchema(); animeerTab(); }
+function animeerTab() {
+  const el = document.querySelector('.view:not([hidden]) .tab-inhoud');
+  if (el) el.classList.add('animeer');
+}
+
+// Dialogen sluiten bij tik naast het venster
+for (const dlg of document.querySelectorAll('dialog')) {
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+}
+detail.addEventListener('close', () => { ui.detail = null; });
+
 // Gelopen km / tijd: direct bewaren tijdens het typen
-$('cards').addEventListener('input', (e) => {
+detail.addEventListener('input', (e) => {
   const veld = e.target.dataset.veld;
-  if (!veld) return;
-  const card = e.target.closest('.card');
-  const id = card.dataset.id;
+  if (!veld || !ui.detail) return;
+  const id = ui.detail;
   const g = { ...staat.gelopen[id], [veld]: e.target.value.trim() };
   if (!g.km && !g.tijd) delete staat.gelopen[id];
   else staat.gelopen[id] = g;
   bewaar();
-
-  // Tempo direct bijwerken, zonder de kaart opnieuw te tekenen (dan blijft je cursor staan)
-  const t = trainingenVan(week).find((x) => x.id === id).t;
-  card.querySelector('.km').textContent = kmRegel(t, g);
-  card.querySelector('.tempo-regel').innerHTML = tempoRegel(g);
-});
-
-/* ---------- Overzicht van alle weken ---------- */
-
-const wekenDialog = $('weken');
-
-function tekenWeken() {
-  const nu = huidigeWeek();
-  $('wekenLijst').innerHTML = schema.weken.map((wk, i) => {
-    const eerste = start + i * 7;
-    const items = trainingenVan(i);
-    const gedaan = items.filter((x) => staat.klaar[x.id]).length;
-    const stippen = items.map((x) => {
-      const soort = staat.klaar[x.id] ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open';
-      return `<i class="stip ${soort}"></i>`;
-    }).join('');
-    return `
-      <li><button class="week-rij${i === nu ? ' nu' : ''}${i === week ? ' gekozen' : ''}" data-week="${i}">
-        <span class="wr-tekst">
-          <span class="wr-titel">Week ${i + 1}${i === nu ? ' <span class="badge">Nu</span>' : ''}</span>
-          <span class="sub">${kort(eerste, false)} – ${kort(eerste + 6, false)}${wk.label ? ' · ' + esc(wk.label) : ''}</span>
-        </span>
-        <span class="wr-stippen" aria-label="${gedaan} van ${items.length} voltooid">${stippen}</span>
-      </button></li>`;
-  }).join('');
-}
-
-$('weekBtn').onclick = () => {
-  tekenWeken();
-  wekenDialog.showModal();
-  const gekozen = wekenDialog.querySelector('.gekozen');
-  if (gekozen) gekozen.scrollIntoView({ block: 'center' });
-};
-$('closeWeken').onclick = () => wekenDialog.close();
-wekenDialog.addEventListener('click', (e) => {
-  if (e.target === wekenDialog) return wekenDialog.close();
-  const rij = e.target.closest('.week-rij');
-  if (!rij) return;
-  week = Number(rij.dataset.week);
-  wekenDialog.close();
-  tekenWeek();
+  // Alleen de tempo-regel bijwerken (dan blijft je cursor staan) en de pagina erachter
+  detail.querySelector('.tempo-regel').innerHTML = tempoRegel(g);
+  tekenPagina();
 });
 
 // Verplaatsen binnen de week
-$('cards').addEventListener('change', (e) => {
-  if (e.target.tagName !== 'SELECT') return;
-  const id = e.target.closest('.card').dataset.id;
+detail.addEventListener('change', (e) => {
+  if (e.target.tagName !== 'SELECT' || !ui.detail) return;
+  const id = ui.detail;
   const dag = Number(e.target.value);
   if (dag === Number(e.target.dataset.standaard)) delete staat.verplaatst[id];
   else staat.verplaatst[id] = dag;
   bewaar();
-  tekenWeek();
+  teken();
 });
 
-/* ---------- Menu ---------- */
+/* ---------- Menu en instellingen ---------- */
 
 const menu = $('menu');
 let keuze = new Set();
+
+function openMenu() {
+  keuze = new Set(gekozenDagen());
+  tekenDagkeuze();
+  $('plek').value = plek();
+  $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
+  $('avatar').textContent = initiaal();
+  $('profielNaam').textContent = schema.naam || 'Hardloopschema';
+  $('profielDoel').textContent = `${schema.wedstrijd.naam} · ${schema.wedstrijd.afstand}`;
+  tekenThemaKeuze();
+  menu.showModal();
+}
 
 function tekenDagkeuze() {
   $('dayPick').innerHTML = DAGEN.map((d, i) =>
@@ -389,24 +1216,6 @@ function tekenDagkeuze() {
   $('saveDays').disabled = keuze.size !== 3;
   $('saveDays').textContent = keuze.size === 3 ? 'Opslaan' : keuze.size < 3 ? `Kies nog ${3 - keuze.size}` : 'Kies er precies 3';
 }
-
-$('menuBtn').onclick = () => {
-  keuze = new Set(gekozenDagen());
-  tekenDagkeuze();
-  $('plek').value = plek();
-  $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
-  menu.showModal();
-};
-
-$('savePlek').onclick = () => {
-  const p = $('plek').value.trim();
-  staat.plek = !p || p === schema.standaardPlek ? null : p;
-  bewaar();
-  menu.close();
-  teken();
-};
-$('closeMenu').onclick = () => menu.close();
-menu.addEventListener('click', (e) => { if (e.target === menu) menu.close(); });
 
 $('dayPick').addEventListener('click', (e) => {
   const knop = e.target.closest('button');
@@ -425,6 +1234,36 @@ $('saveDays').onclick = () => {
   teken();
 };
 
+$('savePlek').onclick = () => {
+  const p = $('plek').value.trim();
+  staat.plek = !p || p === schema.standaardPlek ? null : p;
+  bewaar();
+  menu.close();
+  teken();
+};
+
+// Licht is de standaard; staat.thema is alleen 'donker' als je dat kiest
+function zetThema() {
+  const licht = staat.thema !== 'donker';
+  if (licht) document.documentElement.dataset.theme = 'licht';
+  else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name="theme-color"]').content = licht ? '#E6E7E9' : '#101114';
+}
+
+function tekenThemaKeuze() {
+  document.querySelectorAll('[data-thema]').forEach((b) =>
+    b.setAttribute('aria-selected', String(b.dataset.thema === (staat.thema === 'donker' ? 'donker' : 'licht'))));
+}
+
+$('themaKeuze').addEventListener('click', (e) => {
+  const knop = e.target.closest('[data-thema]');
+  if (!knop) return;
+  staat.thema = knop.dataset.thema === 'donker' ? 'donker' : null;
+  bewaar();
+  zetThema();
+  tekenThemaKeuze();
+});
+
 $('resetBtn').onclick = () => {
   if (!confirm('Alle vinkjes en ingevulde km/tijden wissen?\nDit kun je niet ongedaan maken.')) return;
   staat.klaar = {};
@@ -438,19 +1277,23 @@ $('resetBtn').onclick = () => {
 
 function zetVandaag() {
   vandaag = dagNr(vandaagISO());
-  week = huidigeWeek();
-  trainingenVan(week).forEach((x) => { if (x.datum === vandaag) open.add(x.id); });
+  ui.week = huidigeWeek();
+  const m = datumVan(klem(vandaag, start, race));
+  ui.maand = [m.getUTCFullYear(), m.getUTCMonth()];
 }
+
+vulIconen();
+zetThema();
 
 fetch('schema.json')
   .then((r) => r.json())
   .then((s) => {
     schema = s;
     start = dagNr(s.start);
-    start -= (new Date(start * 864e5).getUTCDay() + 6) % 7; // altijd op maandag beginnen
+    start -= weekdag(start); // altijd op maandag beginnen
     race = dagNr(s.wedstrijd.datum);
     zetVandaag();
-    teken();
+    naarPagina();
 
     // Als de app openstaat en het wordt een nieuwe dag: bijwerken.
     let laatst = vandaagISO();
@@ -461,8 +1304,9 @@ fetch('schema.json')
       teken();
     });
   })
-  .catch(() => {
-    $('cards').innerHTML = '<p class="error">Het schema kon niet geladen worden. Controleer schema.json.</p>';
+  .catch((fout) => {
+    console.error(fout);
+    $('view-home').innerHTML = '<p class="fout">Het schema kon niet geladen worden. Controleer schema.json.</p>';
   });
 
 // Offline werken + vragen of de opslag bewaard mag blijven

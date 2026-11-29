@@ -1,84 +1,99 @@
 <!doctype html>
-<html lang="nl">
+<html lang="nl" data-theme="licht">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#06141B">
+  <meta name="theme-color" content="#E6E7E9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Hardloopschema</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Gekozen vormgeving direct toepassen (voorkomt een flits van het verkeerde thema)
+    try {
+      var s = JSON.parse(localStorage.getItem('hardloopschema-v1'));
+      if (s && s.thema === 'donker') delete document.documentElement.dataset.theme;
+    } catch (e) {}
+  </script>
 </head>
 <body>
-  <header class="top">
-    <div class="race">
-      <div>
-        <h1 id="raceName">Hardloopschema</h1>
-        <p id="raceMeta" class="sub"></p>
-      </div>
-      <button id="menuBtn" class="icon-btn" aria-label="Menu">
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-
-    <div class="countdown">
-      <p id="daysLeft" class="days-left"></p>
-      <div class="track" aria-hidden="true">
-        <div class="fill" id="trackFill"></div>
-        <div class="runner" id="trackRunner">🏃</div>
-        <div class="finish"></div>
-      </div>
-      <div class="track-labels sub"><span id="startLabel"></span><span id="endLabel"></span></div>
-    </div>
-  </header>
-
-  <nav class="weeknav">
-    <button id="prevWeek" class="icon-btn" aria-label="Vorige week">‹</button>
-    <button id="weekBtn" class="weeknav-mid" aria-label="Alle weken bekijken">
-      <span id="weekTitle" class="week-title"></span>
-      <span id="weekMeta" class="sub"></span>
-    </button>
-    <button id="nextWeek" class="icon-btn" aria-label="Volgende week">›</button>
+  <nav class="nav" aria-label="Hoofdnavigatie">
+    <a class="nav-merk" href="#home" aria-label="Hardloopschema, naar home">
+      <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27 16 5l13 22"/><path d="M10.5 27 19 13"/></svg>
+      <span>Hardloopschema</span>
+    </a>
+    <a class="nav-item" href="#home" data-pagina="home"><i data-ico="home"></i><span>Home</span></a>
+    <a class="nav-item" href="#schema" data-pagina="schema"><i data-ico="calendar"></i><span>Schema</span></a>
+    <a class="nav-item" href="#statistieken" data-pagina="stats"><i data-ico="chart"></i><span>Statistieken</span></a>
+    <button class="nav-item nav-instellingen" type="button" data-menu><i data-ico="settings"></i><span>Instellingen</span></button>
   </nav>
-  <div class="weekline">
-    <span id="weekDone"></span>
-    <button id="thisWeek" class="link-btn" hidden>Naar deze week</button>
-  </div>
 
-  <main id="cards"></main>
+  <main class="inhoud">
+    <section id="view-home" class="view" aria-label="Overzicht"></section>
+    <section id="view-schema" class="view" aria-label="Trainingsschema" hidden></section>
+    <section id="view-stats" class="view" aria-label="Statistieken" hidden></section>
+  </main>
 
-  <dialog id="menu">
-    <div class="menu-head">
-      <h2>Instellingen</h2>
-      <button id="closeMenu" class="icon-btn" aria-label="Sluiten">✕</button>
-    </div>
-
-    <h3>Trainingsdagen</h3>
-    <p class="sub">Kies 3 dagen. De wedstrijd blijft altijd op zondag.</p>
-    <div id="dayPick" class="daypick"></div>
-    <button id="saveDays" class="btn">Opslaan</button>
-
-    <hr>
-
-    <h3>Startplek</h3>
-    <p class="sub">Waar start je je trainingen? Bij elke training komt een Komoot-route in de buurt.</p>
-    <input id="plek" class="plek-veld" list="plekken" autocomplete="off" placeholder="bijv. Leusden">
-    <datalist id="plekken"></datalist>
-    <button id="savePlek" class="btn">Opslaan</button>
-
-    <hr>
-
-    <button id="resetBtn" class="btn danger">Alle vinkjes wissen</button>
+  <!-- Details van één training (schuift van onderen in beeld) -->
+  <dialog id="detail" class="sheet" aria-label="Trainingsdetails">
+    <div class="sheet-binnen" id="detailInhoud"></div>
   </dialog>
 
-  <dialog id="weken">
-    <div class="menu-head">
-      <h2>Alle weken</h2>
-      <button id="closeWeken" class="icon-btn" aria-label="Sluiten">✕</button>
+  <!-- Menu + instellingen (schuift van rechts in beeld) -->
+  <dialog id="menu" class="lade" aria-label="Menu en instellingen">
+    <div class="lade-binnen">
+      <div class="lade-kop">
+        <div class="profiel">
+          <span class="avatar" id="avatar"></span>
+          <span class="profiel-tekst"><strong id="profielNaam"></strong><span class="sub" id="profielDoel"></span></span>
+        </div>
+        <button class="icoknop" type="button" data-sluit aria-label="Sluiten"><i data-ico="x"></i></button>
+      </div>
+
+      <nav class="lade-nav" aria-label="Pagina's">
+        <a href="#home" data-pagina="home" data-sluit><i data-ico="home"></i>Home</a>
+        <a href="#schema" data-pagina="schema" data-sluit><i data-ico="calendar"></i>Schema</a>
+        <a href="#statistieken" data-pagina="stats" data-sluit><i data-ico="chart"></i>Statistieken</a>
+      </nav>
+
+      <section class="lade-sectie">
+        <h3 class="label">Trainingsdagen</h3>
+        <p class="sub">Kies 3 dagen. De wedstrijd blijft altijd op zondag.</p>
+        <div id="dayPick" class="dagkeuze"></div>
+        <button id="saveDays" class="knop" type="button">Opslaan</button>
+      </section>
+
+      <section class="lade-sectie">
+        <h3 class="label">Startplek</h3>
+        <p class="sub">Waar start je je trainingen? Bij elke training komt een Komoot-route in de buurt.</p>
+        <input id="plek" class="veld" list="plekken" autocomplete="off" placeholder="bijv. Leusden" aria-label="Startplek">
+        <datalist id="plekken"></datalist>
+        <button id="savePlek" class="knop" type="button">Opslaan</button>
+      </section>
+
+      <section class="lade-sectie">
+        <h3 class="label">Vormgeving</h3>
+        <div class="segment" id="themaKeuze" role="group" aria-label="Vormgeving">
+          <button type="button" data-thema="licht"><i data-ico="sun"></i>Licht</button>
+          <button type="button" data-thema="donker"><i data-ico="moon"></i>Donker</button>
+        </div>
+      </section>
+
+      <section class="lade-sectie">
+        <button id="resetBtn" class="knop gevaar" type="button"><i data-ico="trash"></i>Alle vinkjes en tijden wissen</button>
+      </section>
     </div>
-    <ol id="wekenLijst" class="weken-lijst"></ol>
   </dialog>
 
+  <script src="js/iconen.js"></script>
+  <script src="js/kunst.js"></script>
+  <script src="js/grafieken.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
