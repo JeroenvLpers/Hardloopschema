@@ -240,6 +240,40 @@ const loopSec = (x) => (staat.gelopen[x.id] ? naarSec(staat.gelopen[x.id].tijd |
 // Eerstvolgende training die nog niet is afgevinkt
 const volgende = () => alle().find((x) => !isKlaar(x) && x.datum >= vandaag) || null;
 
+/* ---------- Garmin: loop bij een training (gegevens in garmin.js) ---------- */
+
+// De gekoppelde Garmin-loop, ook als je zelf andere cijfers hebt ingevuld
+function garminGekoppeld(id) {
+  const g = staat.garmin;
+  return (g && g.koppel && g.acts && g.acts[g.koppel[id]]) || null;
+}
+
+// De Garmin-loop waar de statistieken mee rekenen. Heb je zelf km of tijd aangepast, dan telt dat.
+function garminAct(id) {
+  const a = garminGekoppeld(id);
+  const gl = staat.gelopen[id];
+  return a && !(gl && gl.bron !== 'garmin') ? a : null;
+}
+
+// Snelste tempo van een training: de werkstukken van een interval, anders het gemiddelde
+function topTempo(x) {
+  const a = garminAct(x.id);
+  if (a) {
+    const w = garminActief(a);
+    return { sec: garminTopTempo(a), werk: !!w && w.tempo < garminGemTempo(a) };
+  }
+  const k = invoerKm(x), s = loopSec(x);
+  return k > 0 && s > 0 ? { sec: s / k, werk: false } : null;
+}
+
+// ' · gelopen 7:02 /km · werk 5:05 /km' (leeg zonder tijd)
+function gelopenTekst(id) {
+  const t = tempo(staat.gelopen[id] || {});
+  if (!t) return '';
+  const a = garminAct(id), w = a && garminActief(a);
+  return ` · gelopen ${t}${w ? ` · werk ${tempoTekst(w.tempo)} /km` : ''}`;
+}
+
 /* ---------- Statistieken ---------- */
 
 function periode(soort, verschuiving = 0) {
@@ -267,9 +301,10 @@ function cijfers(van, tot) {
     const k = invoerKm(x), s = loopSec(x);
     if (k > 0 && s > 0) {
       const p = s / k;
+      const top = topTempo(x).sec;
       kmMetTijd += k;
       secMetTijd += s;
-      snelste = snelste ? Math.min(snelste, p) : p;
+      snelste = snelste ? Math.min(snelste, top) : top;
       zones.find((z) => p < z.tot).km += k;
       tempoReeks.push({ datum: x.datum, tempo: p });
     }
@@ -320,8 +355,17 @@ function reeks() {
  */
 const VENSTER = 28;
 
+// Stukken van minimaal 3 km waarmee je kunt voorspellen. Bij een Garmin-loop is dat de snelste
+// 5 km (en bij een gewone loop de hele loop), niet het gemiddelde van een interval met herstel.
+function inspanningen(x) {
+  const a = garminAct(x.id);
+  if (a) return garminInspanningen(a);
+  const k = invoerKm(x), s = loopSec(x);
+  return k >= 3 && s > 0 ? [{ km: k, sec: s }] : [];
+}
+
 function geldigeLopen(tot) {
-  return alle().filter((x) => x.t.soort !== 'wedstrijd' && x.datum <= tot && invoerKm(x) >= 3 && loopSec(x) > 0);
+  return alle().filter((x) => x.t.soort !== 'wedstrijd' && x.datum <= tot && inspanningen(x).length);
 }
 
 function voorspelling(opDag = vandaag) {
@@ -339,9 +383,10 @@ function voorspelling(opDag = vandaag) {
 
   let beste = null;
   for (const x of lopen) {
-    const k = invoerKm(x), s = loopSec(x);
-    const tijd = s * Math.pow(afstand / k, 1.06);
-    if (!beste || tijd < beste.tijd) beste = { tijd, x, km: k, sec: s };
+    for (const e of inspanningen(x)) {
+      const tijd = e.sec * Math.pow(afstand / e.km, 1.06);
+      if (!beste || tijd < beste.tijd) beste = { tijd, x, km: e.km, sec: e.sec };
+    }
   }
   return beste && { ...beste, afstand, tempo: beste.tijd / afstand, aantal: lopen.length, oud, anker };
 }
@@ -362,14 +407,23 @@ function voorspellingVerloop() {
 // Persoonlijke records over het hele schema
 function records() {
   const gelopen = alle().filter((x) => loopKm(x) > 0);
-  const metTempo = gelopen.filter((x) => invoerKm(x) >= 3 && loopSec(x) > 0);
+  const metTempo = gelopen.filter((x) => invoerKm(x) >= 3 && topTempo(x));
   const max = (lijst, f) => lijst.reduce((a, b) => (f(b) > f(a) ? b : a), lijst[0]);
+  // Beste inspanningen uit Garmin: de snelste 1, 5 en 10 km binnen een loop
+  const metGarmin = gelopen.map((x) => ({ x, a: garminAct(x.id) })).filter((e) => e.a);
+  const snelsteVan = (meter) => {
+    const lijst = metGarmin.filter((e) => garminBeste(e.a, meter) > 0);
+    return lijst.length ? max(lijst, (e) => -garminBeste(e.a, meter)) : null;
+  };
   const weken = schema.weken.map((_, i) => ({ w: i, km: som(trainingenVan(i), loopKm) }));
   const besteWeek = max(weken, (w) => w.km);
   const metTijd = gelopen.filter((x) => loopSec(x) > 0);
   return {
     langste: gelopen.length ? max(gelopen, loopKm) : null,
-    snelste: metTempo.length ? max(metTempo, (x) => -loopSec(x) / invoerKm(x)) : null,
+    snelste: metTempo.length ? max(metTempo, (x) => -topTempo(x).sec) : null,
+    besteKm: snelsteVan(1000),
+    beste5: snelsteVan(5000),
+    beste10: snelsteVan(10000),
     langsteTijd: metTijd.length ? max(metTijd, loopSec) : null,
     besteWeek: besteWeek.km > 0 ? besteWeek : null,
     reeks: reeks().langste,
@@ -446,7 +500,7 @@ function tijdlijn(dagen, { grootId = null, volgendeId = null } = {}) {
           <button class="tl-knop" type="button" data-open="${x.id}" aria-label="Details van ${esc(titelVan(x))} openen">
             <span class="tl-datum">${lang(nr)}${statusLabels(x)}</span>
             <span class="tl-hoofd"><strong>${getal(x.t.km)} km</strong><span class="tl-soort">${esc(titelVan(x))}</span></span>
-            <span class="tl-tempo">${esc(doelTempo(x.t))}${tempo(staat.gelopen[x.id] || {}) ? ` · gelopen ${tempo(staat.gelopen[x.id])}` : ''}</span>
+            <span class="tl-tempo">${esc(doelTempo(x.t))}${esc(gelopenTekst(x.id))}</span>
           </button>
           ${checkKnop(x)}
         </div>
@@ -834,7 +888,10 @@ function recordKaart() {
     <strong class="rc-waarde">${waarde}</strong></li>`;
   const rijen = [
     r.langste && rij('mountain', 'Langste loop', km(loopKm(r.langste)), `${kort(r.langste.datum)} · ${esc(titelVan(r.langste))}`),
-    r.snelste && rij('zap', 'Snelste tempo', `${tempoTekst(loopSec(r.snelste) / invoerKm(r.snelste))} /km`, `${kort(r.snelste.datum)} · ${km(invoerKm(r.snelste))}`),
+    r.snelste && rij('zap', 'Snelste tempo', `${tempoTekst(topTempo(r.snelste).sec)} /km`, `${kort(r.snelste.datum)} · ${topTempo(r.snelste).werk ? 'werkstukken' : km(invoerKm(r.snelste))}`),
+    r.besteKm && rij('timer', 'Snelste kilometer', `${tempoTekst(garminBeste(r.besteKm.a, 1000))} /km`, `${kort(r.besteKm.x.datum)} · ${esc(titelVan(r.besteKm.x))}`),
+    r.beste5 && rij('target', 'Beste 5 km', klok(garminBeste(r.beste5.a, 5000)), `${kort(r.beste5.x.datum)} · ${tempoTekst(garminBeste(r.beste5.a, 5000) / 5)} /km`),
+    r.beste10 && rij('target', 'Beste 10 km', klok(garminBeste(r.beste10.a, 10000)), `${kort(r.beste10.x.datum)} · ${tempoTekst(garminBeste(r.beste10.a, 10000) / 10)} /km`),
     r.langsteTijd && rij('clock', 'Langste looptijd', klok(loopSec(r.langsteTijd)), `${kort(r.langsteTijd.datum)} · ${km(loopKm(r.langsteTijd))}`),
     r.besteWeek && rij('route', 'Beste week', km(r.besteWeek.km), `week ${r.besteWeek.w + 1}`),
     r.reeks > 1 && rij('flame', 'Langste reeks', `${r.reeks}×`, 'trainingen op rij voltooid'),
@@ -912,6 +969,7 @@ function tekenDetail() {
         <label>Tijd<input class="veld" data-veld="tijd" inputmode="numeric" placeholder="u:mm:ss" value="${esc(g.tijd || '')}"></label>
       </div>
       <p class="tempo-regel">${tempoRegel(g)}</p>
+      ${garminBlok(x, g)}
       ${t.vasteDag ? '' : `<label class="verplaats">${ico('move')}Verplaats naar<select class="veld" data-standaard="${x.standaard}">${opties}</select></label>`}
 
       <button class="knop groot${klaar ? '' : ' primair'}" type="button" data-check="${x.id}">
@@ -921,6 +979,32 @@ function tekenDetail() {
 }
 
 const tempoRegel = (g) => (tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
+
+// Details van de gekoppelde Garmin-loop: snelste stukken en, bij een interval, de onderdelen
+function garminBlok(x, g) {
+  const a = garminGekoppeld(x.id);
+  if (!a) return '';
+  const eigen = g.bron !== 'garmin' && (g.km || g.tijd);
+  const rij = (label, sub, waarde) => `<li><span class="rc-tekst"><span class="rc-label">${label}</span>${sub ? `<span class="rc-sub">${sub}</span>` : ''}</span><strong class="rc-waarde">${waarde}</strong></li>`;
+  const rijen = [];
+  const afstand = (m) => (m < 1000 ? `${Math.round(m)} m` : km(m / 1000));
+  const w = garminActief(a);
+  if (w) rijen.push(rij('Werkstukken', `${w.aantal}× · samen ${afstand(w.afstand)}`, `${tempoTekst(w.tempo)} /km`));
+  for (const s of a.splits || []) {
+    if (s.soort === 'INTERVAL_ACTIVE' || !GARMIN_SPLITS[s.soort] || !(s.afstand > 0 && s.duur > 0)) continue;
+    rijen.push(rij(GARMIN_SPLITS[s.soort], `${s.aantal}× · samen ${afstand(s.afstand)}`, `${tempoTekst(s.duur / (s.afstand / 1000))} /km`));
+  }
+  const km1 = garminBeste(a, 1000), km5 = garminBeste(a, 5000), km10 = garminBeste(a, 10000);
+  if (km1 > 0) rijen.push(rij('Snelste kilometer', '', `${tempoTekst(km1)} /km`));
+  if (km5 > 0) rijen.push(rij('Snelste 5 km', `${tempoTekst(km5 / 5)} /km`, klok(km5)));
+  if (km10 > 0) rijen.push(rij('Snelste 10 km', `${tempoTekst(km10 / 10)} /km`, klok(km10)));
+  if (a.hr > 0) rijen.push(rij('Gemiddelde hartslag', '', `${Math.round(a.hr)} <small>slagen/min</small>`));
+  return `<div class="garmin-blok">
+    <h4 class="label">${ico('zap')}Van Garmin · ${esc(a.naam || 'Loop')}</h4>
+    <ul class="records">${rijen.join('')}</ul>
+    <p class="sub">${eigen ? 'Je hebt zelf km of tijd ingevuld, dus de statistieken gebruiken jouw cijfers. Maak beide velden leeg om weer die van Garmin te gebruiken.' : 'Km en tijd zijn ingevuld vanuit Garmin. Pas je iets aan, dan gebruikt de app jouw cijfers.'}</p>
+  </div>`;
+}
 
 /* ---------- Komoot-route bij een training ---------- */
 
@@ -1174,11 +1258,14 @@ detail.addEventListener('input', (e) => {
   if (!veld || !ui.detail) return;
   const id = ui.detail;
   const g = { ...staat.gelopen[id], [veld]: e.target.value.trim() };
+  delete g.bron; // zelf aangepast: jouw cijfers gaan voor die van Garmin
   if (!g.km && !g.tijd) delete staat.gelopen[id];
   else staat.gelopen[id] = g;
   bewaar();
   // Alleen de tempo-regel bijwerken (dan blijft je cursor staan) en de pagina erachter
   detail.querySelector('.tempo-regel').innerHTML = tempoRegel(g);
+  const blok = detail.querySelector('.garmin-blok');
+  if (blok) blok.outerHTML = garminBlok(vind(id), g);
   tekenPagina();
 });
 
@@ -1202,6 +1289,9 @@ function openMenu() {
   keuze = new Set(gekozenDagen());
   tekenDagkeuze();
   $('plek').value = plek();
+  $('garminUrl').value = (staat.garmin && staat.garmin.url) || '';
+  $('garminToken').value = (staat.garmin && staat.garmin.token) || '';
+  tekenGarmin();
   $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
   $('avatar').textContent = initiaal();
   $('profielNaam').textContent = schema.naam || 'Hardloopschema';
@@ -1268,8 +1358,142 @@ $('resetBtn').onclick = () => {
   if (!confirm('Alle vinkjes en ingevulde km/tijden wissen?\nDit kun je niet ongedaan maken.')) return;
   staat.klaar = {};
   staat.gelopen = {};
+  if (staat.garmin) { staat.garmin.acts = {}; staat.garmin.koppel = {}; } // koppeling zelf blijft
   bewaar();
   menu.close();
+  teken();
+};
+
+/* ---------- Garmin synchroniseren ----------
+ * De app vraagt je eigen Worker (map worker/) om je lopen. Die praat met Garmin.
+ * Elke loop wordt gekoppeld aan de training van dezelfde dag; km en tijd worden
+ * ingevuld, behalve waar je zelf iets hebt ingevuld.
+ */
+
+const GARMIN_PAUZE = 30 * 60 * 1000; // vanzelf synchroniseren: hooguit elke 30 minuten
+let garminBezig = false;
+let garminAnalyseBezig = false;
+const garminAnalyseMislukt = new Set(); // loop-id's die deze sessie niet gelukt zijn, om niet steeds opnieuw te proberen
+
+const isoVanNr = (nr) => datumVan(nr).toISOString().slice(0, 10);
+const garminKlaar = () => !!(staat.garmin && staat.garmin.url && staat.garmin.token);
+
+function garminStatusTekst() {
+  const g = staat.garmin;
+  if (!g || !g.url) return 'Nog niet gekoppeld.';
+  if (garminBezig) return 'Bezig met synchroniseren…';
+  if (g.fout) return `Synchroniseren mislukte: ${g.fout}`;
+  if (!g.laatst) return 'Nog niet gesynchroniseerd.';
+  const tijd = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(g.laatst));
+  const n = Object.keys(g.koppel || {}).length;
+  const extra = garminAnalyseBezig ? ' Beste 1, 5 en 10 km worden berekend…'
+    : g.analyseFout ? ` Beste tijden niet opgehaald: ${g.analyseFout}` : '';
+  return `Laatst gesynchroniseerd ${tijd} · ${n} ${n === 1 ? 'loop' : 'lopen'} aan je schema gekoppeld.${extra}`;
+}
+
+function tekenGarmin() {
+  $('garminStatus').textContent = garminStatusTekst();
+  $('garminBewaar').disabled = garminBezig;
+  $('garminBewaar').textContent = garminKlaar() ? 'Opslaan en synchroniseren' : 'Koppelen';
+  $('garminUit').hidden = !(staat.garmin && staat.garmin.url);
+}
+
+async function garminSync() {
+  if (!garminKlaar() || garminBezig) return;
+  const g = staat.garmin;
+  garminBezig = true;
+  g.poging = Date.now();
+  if (menu.open) tekenGarmin();
+  try {
+    const totNr = Math.min(vandaag, race);
+    if (totNr >= start) {
+      const lijst = await garminHaal(g, isoVanNr(start), isoVanNr(totNr));
+      const koppel = garminKoppel(lijst, alle());
+      const nieuw = { acts: {}, koppel: {} };
+      for (const [id, a] of Object.entries(koppel)) { nieuw.acts[a.id] = a; nieuw.koppel[id] = a.id; }
+      // Km en tijd invullen, behalve waar je zelf iets hebt ingevuld
+      for (const [id, a] of Object.entries(koppel)) {
+        const huidig = staat.gelopen[id];
+        if (huidig && huidig.bron !== 'garmin') continue;
+        staat.gelopen[id] = { km: String(Math.round(a.afstand / 10) / 100).replace('.', ','), tijd: klok(a.duur), bron: 'garmin' };
+      }
+      // Wat eerder van Garmin kwam maar niet meer bestaat, weer wissen
+      for (const [id, gl] of Object.entries(staat.gelopen)) if (gl.bron === 'garmin' && !koppel[id]) delete staat.gelopen[id];
+      Object.assign(g, nieuw);
+      // Eerder uitgerekende beste tijden (uit het FIT-bestand) weer bij de lopen zetten
+      for (const a of Object.values(g.acts)) if (g.beste && g.beste[a.id]) a.beste = g.beste[a.id];
+    }
+    g.laatst = Date.now();
+    delete g.fout;
+  } catch (e) {
+    g.fout = e.message || 'onbekende fout';
+  } finally {
+    garminBezig = false;
+    bewaar();
+    if (menu.open) tekenGarmin();
+    teken();
+    if (!g.fout) garminAnalyse();
+  }
+}
+
+/*
+ * Beste 1, 5 en 10 km per loop uit het FIT-bestand. Eén keer per loop: de uitkomst blijft bewaard
+ * (g.beste), dus bij de volgende synchronisatie hoeft het bestand niet opnieuw op te worden gehaald.
+ */
+async function garminAnalyse() {
+  if (!garminKlaar() || garminAnalyseBezig || garminBezig) return;
+  const g = staat.garmin;
+  const open = Object.values(g.acts || {}).filter((a) => !(g.beste && g.beste[a.id]) && a.afstand >= 1000 && !garminAnalyseMislukt.has(a.id));
+  if (!open.length) return;
+  g.beste = g.beste || {};
+  garminAnalyseBezig = true;
+  delete g.analyseFout;
+  if (menu.open) tekenGarmin();
+  try {
+    for (const a of open) {
+      if (staat.garmin !== g) break; // ondertussen ontkoppeld
+      try {
+        const uit = await garminAnalyseer(g, a);
+        g.beste[a.id] = uit;
+        if (g.acts[a.id]) g.acts[a.id].beste = uit;
+      } catch (e) {
+        garminAnalyseMislukt.add(a.id);
+        g.analyseFout = e.message || 'onbekende fout';
+        if (!e.bestand) break; // geen verbinding of wachtwoord: de rest zal ook mislukken
+      }
+    }
+  } finally {
+    garminAnalyseBezig = false;
+    if (staat.garmin === g) bewaar();
+    if (menu.open) tekenGarmin();
+    teken();
+  }
+}
+
+// Bij openen (en terugkomen in de app) vanzelf bijwerken, maar niet te vaak
+function garminAuto() {
+  if (garminKlaar() && Date.now() - (staat.garmin.poging || 0) > GARMIN_PAUZE) garminSync();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && schema) garminAuto(); });
+
+$('garminBewaar').onclick = () => {
+  const url = $('garminUrl').value.trim().replace(/\/+$/, '');
+  const token = $('garminToken').value.trim();
+  if (!url || !token) { $('garminStatus').textContent = 'Vul het adres en het wachtwoord van je Worker in.'; return; }
+  staat.garmin = { ...staat.garmin, url, token };
+  delete staat.garmin.fout;
+  bewaar();
+  garminSync();
+};
+
+$('garminUit').onclick = () => {
+  if (!confirm('Garmin ontkoppelen?\nDe ingevulde km en tijden blijven staan.')) return;
+  for (const gl of Object.values(staat.gelopen)) delete gl.bron;
+  delete staat.garmin;
+  bewaar();
+  $('garminUrl').value = '';
+  $('garminToken').value = '';
+  tekenGarmin();
   teken();
 };
 
@@ -1294,6 +1518,7 @@ fetch('schema.json')
     race = dagNr(s.wedstrijd.datum);
     zetVandaag();
     naarPagina();
+    garminAuto();
 
     // Als de app openstaat en het wordt een nieuwe dag: bijwerken.
     let laatst = vandaagISO();

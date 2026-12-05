@@ -78,6 +78,16 @@
       </section>
 
       <section class="lade-sectie">
+        <h3 class="label">Garmin</h3>
+        <p class="sub">Haal je lopen op uit Garmin Connect. Dat gaat via je eigen Worker (zie worker/README.md). Je Garmin-sleutel staat alleen daar, nooit in de app.</p>
+        <input id="garminUrl" class="veld" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://hardloopschema.jouw-naam.workers.dev" aria-label="Adres van je Worker">
+        <input id="garminToken" class="veld" type="password" autocomplete="off" placeholder="Wachtwoord van je Worker" aria-label="Wachtwoord van je Worker">
+        <button id="garminBewaar" class="knop" type="button">Koppelen</button>
+        <p class="sub" id="garminStatus" aria-live="polite"></p>
+        <button id="garminUit" class="knop gevaar" type="button" hidden>Garmin ontkoppelen</button>
+      </section>
+
+      <section class="lade-sectie">
         <h3 class="label">Vormgeving</h3>
         <div class="segment" id="themaKeuze" role="group" aria-label="Vormgeving">
           <button type="button" data-thema="licht"><i data-ico="sun"></i>Licht</button>
@@ -94,6 +104,8 @@
   <script src="iconen.js"></script>
   <script src="kunst.js"></script>
   <script src="grafieken.js"></script>
+  <script src="fit.js"></script>
+  <script src="garmin.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

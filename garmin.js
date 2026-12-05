@@ -1,0 +1,148 @@
+'use strict';
+
+/*
+ * Garmin-koppeling, de gegevenskant.
+ * De app praat nooit rechtstreeks met Garmin, maar met je eigen Worker (map worker/).
+ * Dit bestand haalt de lopen op, koppelt ze aan trainingen en rekent met de details.
+ *
+ * Een activiteit ('a') ziet eruit zoals de Worker hem teruggeeft:
+ *   { id, naam, start: 'JJJJ-MM-DD uu:mm:ss', type: 'running', afstand (m), duur (s),
+ *     snelste1000 / snelste1609 / snelste5000 (s), splits: [{ soort, aantal, afstand (m), duur (s), snelheid }] }
+ * Na het uitlezen van het FIT-bestand (fit.js) komt er ook bij:
+ *     beste: { '1000': s, '5000': s, '10000': s }
+ */
+
+const GARMIN_SPLITS = {
+  INTERVAL_WARMUP: 'Opwarmen',
+  INTERVAL_ACTIVE: 'Werkstukken',
+  INTERVAL_RECOVERY: 'Herstel',
+  INTERVAL_COOLDOWN: 'Uitlopen',
+};
+
+const garminIsLoop = (a) => /running/.test(a.type || '') && a.afstand > 0 && a.duur > 0;
+
+// Dag (dagnummer) waarop de activiteit begon, in lokale tijd van je horloge
+const garminDag = (a) => dagNr(a.start.slice(0, 10));
+
+// Gemiddeld tempo van de hele loop in seconden per km
+const garminGemTempo = (a) => a.duur / (a.afstand / 1000);
+
+// De snelle stukken van een intervaltraining, zonder opwarmen, herstel en uitlopen
+function garminActief(a) {
+  const s = (a.splits || []).find((x) => x.soort === 'INTERVAL_ACTIVE' && x.afstand > 0 && x.duur > 0);
+  return s ? { aantal: s.aantal, afstand: s.afstand, duur: s.duur, tempo: s.duur / (s.afstand / 1000) } : null;
+}
+
+// Snelste tempo van deze loop: de werkstukken van een interval, anders het gemiddelde
+function garminTopTempo(a) {
+  const w = garminActief(a);
+  return w ? Math.min(w.tempo, garminGemTempo(a)) : garminGemTempo(a);
+}
+
+/*
+ * Inspanningen voor de racevoorspelling (alleen stukken van minimaal 3 km):
+ * - de snelste 5 km binnen de loop, als die er is;
+ * - de hele loop, maar niet bij een interval (daar zit herstel en wandelen in).
+ */
+function garminInspanningen(a) {
+  const lijst = [];
+  const vijf = garminBeste(a, 5000);
+  if (vijf > 0) lijst.push({ km: 5, sec: vijf });
+  if (!garminActief(a) && a.afstand >= 3000) lijst.push({ km: a.afstand / 1000, sec: a.duur });
+  return lijst;
+}
+
+/*
+ * Aan elke training de loop van dezelfde dag koppelen.
+ * Zijn er meer lopen op een dag, dan telt de langste.
+ * Geeft { trainingId: activiteit }.
+ */
+function garminKoppel(activiteiten, trainingen) {
+  const perDag = new Map();
+  for (const a of activiteiten) {
+    if (!garminIsLoop(a)) continue;
+    const d = garminDag(a);
+    const huidig = perDag.get(d);
+    if (!huidig || a.afstand > huidig.afstand) perDag.set(d, a);
+  }
+  const uit = {};
+  for (const x of trainingen) {
+    const a = perDag.get(x.datum);
+    if (a) uit[x.id] = a;
+  }
+  return uit;
+}
+
+// Vraagt de Worker iets en geeft het gelukte antwoord terug. Gooit een Error met een Nederlandse tekst.
+async function garminAanvraag(instelling, pad) {
+  const basis = String(instelling.url || '').trim().replace(/\/+$/, '');
+  if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(basis)) {
+    throw new Error('Het adres van de Worker moet met https:// beginnen.');
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25000);
+  let r;
+  try {
+    r = await fetch(basis + pad, {
+      headers: { Authorization: `Bearer ${instelling.token}` },
+      signal: ctl.signal,
+      cache: 'no-store',
+    });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'De Worker reageert te langzaam.' : 'Geen verbinding met de Worker.');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (r.status === 401) throw new Error('Het wachtwoord van de Worker klopt niet.');
+  if (!r.ok) {
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* geen JSON */ }
+    throw new Error((data && data.fout) || `De Worker gaf fout ${r.status}.`);
+  }
+  return r;
+}
+
+// Vraagt de Worker om de lopen tussen twee datums ('JJJJ-MM-DD').
+async function garminHaal(instelling, van, tot) {
+  const r = await garminAanvraag(instelling, `/activiteiten?van=${van}&tot=${tot}`);
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* geen JSON */ }
+  if (!data || !Array.isArray(data.activiteiten)) throw new Error('Onverwacht antwoord van de Worker.');
+  return data.activiteiten;
+}
+
+/*
+ * Beste tijden binnen één loop: het snelste aaneengesloten stuk van 1, 5 en 10 km.
+ * Dat staat niet in de lijst van Garmin (daar alleen 1 km, 1 mijl en 5 km), maar wel in het FIT-bestand.
+ * Geeft { '1000': seconden, '5000': seconden, '10000': seconden }; een afstand die de loop niet haalt ontbreekt.
+ */
+const GARMIN_AFSTANDEN = [1000, 5000, 10000];
+
+async function garminAnalyseer(instelling, a) {
+  const r = await garminAanvraag(instelling, `/bestand?id=${encodeURIComponent(a.id)}`);
+  let punten;
+  try {
+    punten = fitPunten(await zipFit(new Uint8Array(await r.arrayBuffer())));
+  } catch (e) {
+    const fout = new Error(`Het bestand van Garmin is niet te lezen (${e.message})`);
+    fout.bestand = true; // alleen deze loop is mislukt, de verbinding zelf werkt
+    throw fout;
+  }
+  const uit = {};
+  for (const m of GARMIN_AFSTANDEN) {
+    const t = fitBesteTijd(punten, m);
+    if (t) uit[m] = Math.round(t * 10) / 10;
+  }
+  return uit;
+}
+
+/*
+ * Snelste tijd (seconden) over 'meter' binnen deze loop, of 0 als die er niet is.
+ * Eerst de uitkomst uit het FIT-bestand (a.beste), anders wat Garmin zelf in de lijst meegeeft.
+ */
+function garminBeste(a, meter) {
+  const fit = a.beste && a.beste[meter];
+  if (fit > 0) return fit;
+  const garmin = meter === 1000 ? a.snelste1000 : meter === 5000 ? a.snelste5000 : 0;
+  return garmin > 0 ? garmin : 0;
+}
