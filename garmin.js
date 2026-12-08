@@ -47,7 +47,7 @@ function garminTopTempo(a) {
 function garminInspanningen(a) {
   const lijst = [];
   const vijf = garminBeste(a, 5000);
-  if (vijf > 0) lijst.push({ km: 5, sec: vijf });
+  if (vijf > 0) lijst.push({ km: 5, sec: vijf, deel: true });
   if (!garminActief(a) && a.afstand >= 3000) lijst.push({ km: a.afstand / 1000, sec: a.duur });
   return lijst;
 }
@@ -74,7 +74,7 @@ function garminKoppel(activiteiten, trainingen) {
 }
 
 // Vraagt de Worker iets en geeft het gelukte antwoord terug. Gooit een Error met een Nederlandse tekst.
-async function garminAanvraag(instelling, pad) {
+async function garminAanvraag(instelling, pad, opties = {}) {
   const basis = String(instelling.url || '').trim().replace(/\/+$/, '');
   if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(basis)) {
     throw new Error('Het adres van de Worker moet met https:// beginnen.');
@@ -84,7 +84,9 @@ async function garminAanvraag(instelling, pad) {
   let r;
   try {
     r = await fetch(basis + pad, {
-      headers: { Authorization: `Bearer ${instelling.token}` },
+      method: opties.methode || 'GET',
+      headers: { Authorization: `Bearer ${instelling.token}`, ...(opties.body ? { 'Content-Type': 'application/json' } : {}) },
+      body: opties.body ? JSON.stringify(opties.body) : undefined,
       signal: ctl.signal,
       cache: 'no-store',
     });
@@ -117,6 +119,8 @@ async function garminHaal(instelling, van, tot) {
  * Geeft { '1000': seconden, '5000': seconden, '10000': seconden }; een afstand die de loop niet haalt ontbreekt.
  */
 const GARMIN_AFSTANDEN = [1000, 5000, 10000];
+// Verhoog dit getal als er iets nieuws uit het FIT-bestand komt: lopen met een oudere uitkomst worden dan opnieuw uitgelezen
+const GARMIN_ANALYSE_VERSIE = 2;
 
 async function garminAnalyseer(instelling, a) {
   const r = await garminAanvraag(instelling, `/bestand?id=${encodeURIComponent(a.id)}`);
@@ -128,13 +132,19 @@ async function garminAnalyseer(instelling, a) {
     fout.bestand = true; // alleen deze loop is mislukt, de verbinding zelf werkt
     throw fout;
   }
-  const uit = {};
+  const uit = { v: GARMIN_ANALYSE_VERSIE };
   for (const m of GARMIN_AFSTANDEN) {
     const t = fitBesteTijd(punten, m);
     if (t) uit[m] = Math.round(t * 10) / 10;
   }
+  uit.route = fitRoute(punten);     // [[lat, lon], ...] of null zonder gps
+  uit.hr = fitHartslag(punten);     // seconden per hartslaghokje, of null
   return uit;
 }
+
+// Gelopen route en hartslagverdeling van een loop (uit het FIT-bestand), of null
+const garminRoute = (a) => (a && a.beste && a.beste.route) || null;
+const garminHartslag = (a) => (a && a.beste && a.beste.hr) || null;
 
 /*
  * Snelste tijd (seconden) over 'meter' binnen deze loop, of 0 als die er niet is.

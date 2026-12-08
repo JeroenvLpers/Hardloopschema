@@ -2,11 +2,12 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v5';
+const CACHE = 'hardloopschema-v10';
 const FONTS = 'hardloopschema-fonts';
+const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'app.js', 'schema.json', 'manifest.json',
-  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'wrapped.js', 'herinnering.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +17,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const namen = await caches.keys();
-  const oud = namen.filter((n) => n !== CACHE && n !== FONTS);
+  const oud = namen.filter((n) => n !== CACHE && n !== FONTS && n !== META);
   await Promise.all(oud.map((n) => caches.delete(n)));
   await self.clients.claim();
   // Kwam je van een oudere versie? Dan open schermen meteen verversen.
@@ -25,6 +26,34 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
     vensters.forEach((v) => v.navigate(v.url).catch(() => {}));
   }
 })()));
+
+/*
+ * Herinnering: de Worker stuurt op een trainingsdag een melding zonder tekst. Wij zoeken hier de training
+ * van vandaag op in wat de app eerder in META heeft gezet ({ 'JJJJ-MM-DD': 'tekst' }) en tonen die.
+ * Een melding tonen is verplicht bij elke push (anders blokkeert de telefoon dit), ook als er geen tekst is.
+ */
+const vandaagNL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let tekst = 'Open de app om je schema te bekijken.';
+  try {
+    const antwoord = await (await caches.open(META)).match('schema');
+    const plan = antwoord ? await antwoord.json() : {};
+    if (plan[vandaagNL()]) tekst = plan[vandaagNL()];
+  } catch (fout) { /* generieke tekst */ }
+  await self.registration.showNotification('Training vandaag', {
+    body: tekst, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'training', data: { url: './#home' },
+  });
+})()));
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const vensters = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (vensters.length) return vensters[0].focus();
+    return self.clients.openWindow((e.notification.data && e.notification.data.url) || './');
+  })());
+});
 
 // Netwerk proberen, met een tijdslimiet zodat een slechte verbinding niet blijft hangen
 function metLimiet(belofte, ms) {

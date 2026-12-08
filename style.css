@@ -844,14 +844,74 @@ a { color: inherit; }
 /* Racevoorspelling */
 .race-kaart { display: grid; }
 .race-kaart .gk-kop { margin-bottom: 12px; }
+.race-kaart .segment { margin: 0 0 14px; }
 
 /* Verwachte eindtijd */
 .rv-hoofd {
+  position: relative;
   display: grid;
   justify-items: start;
   gap: 2px;
+  width: 100%;
+  margin: 0;
   padding: 4px 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.rv-hoofd:active .rv-info { background: var(--kaart-2); }
+.rv-info {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--tekst-2);
+  transition: background .15s, color .15s;
+}
+.rv-info .ico { width: 20px; height: 20px; }
+.rv-hoofd:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+
+/* Uitleg-sheet */
+.uitleg-kop { position: relative; display: flex; justify-content: center; align-items: center; height: 44px; padding: 0 20px; }
+.uitleg-kop .greep { background: var(--rand); }
+.uitleg-kop .icoknop { position: absolute; right: 10px; top: 0; }
+.uitleg-titel { margin-top: 2px; font-size: 44px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: var(--accent); }
+.uitleg-titel small { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--tekst-2); }
+.uitleg-tekst { font-size: 15px; line-height: 1.5; }
+.uitleg-noot { font-size: 13px; line-height: 1.5; color: var(--tekst-2); padding: 12px 14px; background: var(--kaart-2); border-radius: 12px; }
+.formule { display: grid; gap: 6px; padding: 14px 16px; background: var(--kaart-2); border-radius: 14px; }
+.formule-naam { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--tekst-2); }
+.formule code { font: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.formule-uit { font-size: 14px; color: var(--tekst-2); }
+.formule-uit strong { color: var(--accent); }
+.uitleg-stappen { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: stap; }
+.uitleg-stappen li { position: relative; padding-left: 34px; font-size: 14px; line-height: 1.5; color: var(--tekst-2); counter-increment: stap; }
+.uitleg-stappen li::before {
+  content: counter(stap);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--kaart-2);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tekst);
+}
+.uitleg-stappen strong { color: var(--tekst); }
+.uitleg-lijst li.wint .rc-waarde { color: var(--accent); }
+.uitleg-lijst li.wint .rc-label::after { content: ' · telt'; font-weight: 700; color: var(--accent); }
 .rv-hoofd .verschil { margin-top: 6px; color: var(--accent); }
 .rv-hoofd .verschil.min { color: var(--gemist); }
 .rv-tijd {
@@ -1370,3 +1430,335 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
 .garmin-blok > .sub { font-size: 12px; }
 #garminStatus:empty { display: none; }
 .knop[hidden] { display: none; }
+
+/* =====================================================================
+   Extra's: pauzeweek, route, hartslag, badges, weekoverzicht (Wrapped)
+   ===================================================================== */
+/* Viering van een nieuwe badge */
+.badge-viering { border: 0; padding: 0; margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; background: transparent; color: inherit; overflow: hidden; --bv-a: #5B96FF; --bv-b: #2457B8; --bv-ico: #fff; }
+.badge-viering[open] { display: grid; place-items: center; padding: 16px; }
+.badge-viering::backdrop { background: rgba(4, 5, 7, .82); animation: fade .3s ease-out; }
+.badge-viering.weg { opacity: 0; transition: opacity .2s; }
+.bv-kaart { position: relative; width: min(100%, 340px); display: grid; justify-items: center; gap: 6px; padding: 38px 22px 22px; border: 1px solid var(--rand); border-radius: 24px; text-align: center; animation: kaartOp .55s cubic-bezier(.2, 1.2, .4, 1); }
+.bv-kaart h2 { font-size: 34px; font-weight: 900; letter-spacing: -.04em; line-height: 1.05; margin-top: 2px; animation: bvTekst .5s .55s both; }
+.bv-kaart p { margin: 0; font-size: 15px; color: var(--tekst-2); animation: bvTekst .5s .65s both; }
+.bv-label { animation: bvTekst .5s .45s both; }
+.bv-aantal { margin: 8px 0 14px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--tekst-2); background: var(--kaart-2); animation: bvTekst .5s .8s both; }
+.bv-kaart .knop { width: 100%; animation: bvTekst .5s .9s both; }
+@keyframes bvTekst { from { opacity: 0; transform: translateY(12px); } }
+
+.bv-medaille { position: relative; width: 112px; height: 112px; margin-bottom: 22px; display: grid; place-items: center; }
+.bv-ico { position: relative; z-index: 1; width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; color: var(--bv-ico); background: radial-gradient(circle at 32% 28%, var(--bv-a), var(--bv-b) 70%); box-shadow: 0 0 0 8px color-mix(in srgb, var(--bv-b) 25%, transparent), 0 10px 30px color-mix(in srgb, var(--bv-b) 55%, transparent); animation: bvPop .9s .15s cubic-bezier(.2, 1.4, .4, 1) both; }
+.bv-ico .ico { width: 54px; height: 54px; stroke-width: 2; }
+@keyframes bvPop { 0% { transform: scale(0) rotate(-200deg); } 70% { transform: scale(1.12) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+/* Een glans die één keer langs de medaille gaat, en een ring die uitdijt */
+.bv-glans { position: absolute; inset: -6px; z-index: 2; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.bv-glans::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 34%; left: -50%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-20deg); animation: bvGlans .9s 1s ease-out both; }
+@keyframes bvGlans { to { left: 130%; } }
+.bv-medaille::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--bv-a); animation: bvRing 1s .35s ease-out both; }
+@keyframes bvRing { from { transform: scale(.9); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+.bv-stippen { position: absolute; left: 50%; top: 50%; z-index: 0; }
+.bv-stippen i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); opacity: 0; animation: bvStip .9s calc(.35s + var(--d)) ease-out both; }
+.bv-stippen i:nth-child(3n) { width: 6px; height: 12px; border-radius: 2px; }
+@keyframes bvStip {
+  0% { transform: rotate(var(--h)) translateY(-40px) scale(.4); opacity: 1; }
+  100% { transform: rotate(var(--h)) translateY(calc(var(--a) * -1 - 30px)) scale(1) rotate(200deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bv-stippen, .bv-glans, .bv-medaille::after, .bv-medaille::before, .bv-stralen, .bv-vonken, .bv-gloed, .bv-flits, .bv-roos, .bv-vuurwerk, .bv-sterren, .bv-ring2 { display: none; }
+}
+
+/* ---- Per badge een eigen animatie (zie BADGE_THEMA in app.js) ---- */
+.bv-kaart > * { position: relative; }
+.bv-kaart > .kunst, .bv-kaart > .bv-flits { position: absolute; }
+
+/* Kleuren per soort */
+.bv-thema-route { --bv-a: #4FD8C4; --bv-b: #17899B; }
+.bv-thema-berg { --bv-a: #9AA9FF; --bv-b: #4553C8; }
+.bv-thema-bliksem { --bv-a: #FFE066; --bv-b: #F29A05; --bv-ico: #2A1A00; }
+.bv-thema-vlam { --bv-a: #FFB347; --bv-b: #E5481F; }
+.bv-thema-ring { --bv-a: #5EDC9A; --bv-b: #1E9E63; }
+.bv-thema-roos { --bv-a: #FF7A86; --bv-b: #C72E48; }
+.bv-thema-beker { --bv-a: #FFD76A; --bv-b: #C98A12; --bv-ico: #3A2500; }
+
+/* Voetstappen (eerste loop): de medaille komt er in een paar stappen aan, met sporen eronder */
+.bv-thema-stappen .bv-ico { animation: bvStap 1.1s .15s cubic-bezier(.25, .9, .35, 1) both; }
+@keyframes bvStap {
+  0% { transform: translateX(-150px) rotate(-20deg) scale(.7); opacity: 0; }
+  20% { opacity: 1; }
+  30% { transform: translateX(-100px) translateY(-18px) rotate(-10deg) scale(.85); }
+  42% { transform: translateX(-100px) translateY(0) scale(.85); }
+  58% { transform: translateX(-45px) translateY(-18px) rotate(-5deg) scale(.95); }
+  70% { transform: translateX(-45px) translateY(0) scale(.95); }
+  85% { transform: translateX(0) translateY(-14px) scale(1.1) rotate(4deg); }
+  100% { transform: none; }
+}
+.bv-sporen { display: flex; justify-content: center; gap: 14px; margin: -6px 0 12px; }
+.bv-sporen i { display: block; opacity: 0; color: var(--bv-a); animation: bvVoet .4s calc(.35s + var(--i) * .13s) ease-out both; }
+.bv-sporen i:nth-child(even) { margin-top: 8px; }
+.bv-sporen .ico { width: 16px; height: 16px; transform: rotate(90deg); }
+@keyframes bvVoet { from { opacity: 0; transform: translateX(-10px); } to { opacity: .9; transform: none; } }
+
+/* Route (afstand): een lijn tekent zich rond de medaille */
+.bv-route { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; overflow: visible; }
+.bv-route path { fill: none; stroke: var(--bv-a); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bvTeken 1.4s .35s ease-out forwards; }
+.bv-route path.tweede { stroke-width: 1.4; opacity: .6; animation-delay: .8s; animation-duration: 1.6s; }
+.bv-route circle { fill: var(--bv-a); opacity: 0; animation: bvVoet .3s .3s ease-out forwards; }
+@keyframes bvTeken { to { stroke-dashoffset: 0; } }
+
+/* Berg (lange loop): bergen komen omhoog en de medaille rijst als een zon */
+.bv-thema-berg .bv-ico { animation: bvRijs 1s .2s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes bvRijs { 0% { transform: translateY(140px) scale(.5); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+.bv-kaart .kunst { inset: auto 0 0 0; height: 62%; border-radius: 0 0 24px 24px; overflow: hidden; animation: bvBergOp 1.1s .05s cubic-bezier(.2, .9, .3, 1) both; }
+.bv-kaart .kunst::after { background: linear-gradient(var(--overlay), transparent 65%); }
+@keyframes bvBergOp { from { transform: translateY(70%); opacity: 0; } }
+
+/* Bliksem (snel): een flits, een klap en vonken */
+.bv-flits { inset: 0; z-index: 3; border-radius: 24px; background: #fff; opacity: 0; pointer-events: none; animation: bvFlits .9s .3s ease-out both; }
+@keyframes bvFlits { 0% { opacity: 0; } 8% { opacity: .85; } 20% { opacity: .05; } 30% { opacity: .6; } 100% { opacity: 0; } }
+.bv-thema-bliksem .bv-ico { animation: bvSlag .9s .25s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes bvSlag {
+  0% { transform: scale(2.6) rotate(-12deg); opacity: 0; }
+  35% { transform: scale(.9); opacity: 1; }
+  50% { transform: scale(1.08) translateX(-4px); }
+  62% { transform: translateX(4px); }
+  74% { transform: translateX(-3px); }
+  100% { transform: none; }
+}
+.bv-thema-bliksem .bv-stippen i { width: 3px; height: 18px; border-radius: 2px; animation: bvFunk .55s calc(.25s + var(--d)) ease-out both; }
+@keyframes bvFunk {
+  0% { transform: rotate(var(--h)) translateY(-50px) scaleY(.3); opacity: 1; }
+  100% { transform: rotate(var(--h)) translateY(calc(var(--a) * -1 - 20px)) scaleY(1.2); opacity: 0; }
+}
+
+/* Vlam (reeks): een gloed die klopt, een vlam die flakkert en vonken die omhoog stijgen */
+.bv-gloed { position: absolute; inset: -60px; z-index: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--bv-b) 55%, transparent), transparent 65%); animation: bvGloed 1.8s ease-in-out infinite; }
+@keyframes bvGloed { 50% { transform: scale(1.18); opacity: .65; } }
+.bv-thema-vlam .bv-ico .ico { transform-origin: 50% 90%; animation: bvVlam 1.1s .9s ease-in-out infinite; }
+@keyframes bvVlam {
+  0%, 100% { transform: scale(1, 1) rotate(0); }
+  25% { transform: scale(.96, 1.1) rotate(-3deg); }
+  50% { transform: scale(1.04, .95) rotate(2deg); }
+  75% { transform: scale(.97, 1.08) rotate(-1deg); }
+}
+.bv-vonken { position: absolute; left: 50%; bottom: 30%; z-index: 0; }
+.bv-vonken i { position: absolute; left: var(--x); bottom: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--c); opacity: 0; animation: bvVonk var(--t) calc(.4s + var(--d)) ease-out infinite; }
+@keyframes bvVonk { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--w), -150px) scale(.2); opacity: 0; } }
+
+/* Ring (volle week): de ring loopt vol en het vinkje valt erin */
+.bv-ringsvg { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; z-index: 2; overflow: visible; transform: rotate(-90deg); }
+.bv-ringsvg circle { fill: none; stroke: var(--bv-a); stroke-width: 3.2; stroke-linecap: round; }
+.bv-ringsvg .r1 { stroke-dasharray: 100; stroke-dashoffset: 100; animation: bvTeken 1.2s .3s ease-in-out forwards; }
+.bv-ringsvg .ra { opacity: 0; animation: bvBoog .5s calc(.35s + var(--i) * .18s) ease-out forwards; }
+@keyframes bvBoog { 0% { opacity: 0; stroke-width: 1; } 60% { opacity: 1; stroke-width: 6; } 100% { opacity: 1; stroke-width: 3.2; } }
+.bv-thema-ring .bv-ico .ico { animation: bvTik .5s 1.25s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes bvTik { from { transform: scale(0) rotate(-30deg); } 100% { transform: none; } }
+
+/* Roos (halverwege): ringen trekken samen op de roos en de medaille slaat erin */
+.bv-roos { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.bv-roos i { position: absolute; inset: calc(var(--k) * -9px - 4px); border-radius: 50%; border: 3px solid var(--bv-a); opacity: 0; animation: bvRoos .55s calc(.1s + var(--k) * .1s) ease-in both; }
+@keyframes bvRoos { 0% { transform: scale(3); opacity: 0; } 40% { opacity: .9; } 100% { transform: scale(1); opacity: .45; } }
+.bv-thema-roos .bv-ico { animation: bvStoot .9s .5s ease-out both; }
+.bv-thema-roos .bv-medaille::after { animation-delay: .9s; }
+@keyframes bvStoot { 0% { transform: scale(2.6); opacity: 0; } 15% { opacity: 1; } 55% { transform: scale(.82); } 80% { transform: scale(1.1); } 100% { transform: none; } }
+
+/* Beker (wedstrijd): de medaille draait in beeld */
+.bv-thema-beker .bv-ico { animation: bvBeker 1.2s .1s cubic-bezier(.2, 1.1, .3, 1) both; }
+@keyframes bvBeker {
+  0% { transform: perspective(500px) rotateY(-540deg) scale(0); }
+  70% { transform: perspective(500px) rotateY(10deg) scale(1.15); }
+  100% { transform: perspective(500px) rotateY(0) scale(1); }
+}
+
+/* ---- Grote mijlpalen: groter, met stralen, confetti en een tweede schokgolf ---- */
+.bv-groot .bv-kaart { width: min(100%, 360px); padding-top: 56px; }
+.bv-groot .bv-medaille { width: 140px; height: 140px; margin-bottom: 32px; }
+.bv-groot .bv-ico { box-shadow: 0 0 0 10px color-mix(in srgb, var(--bv-b) 28%, transparent), 0 0 60px color-mix(in srgb, var(--bv-b) 70%, transparent); }
+.bv-groot .bv-ico .ico { width: 68px; height: 68px; }
+.bv-groot .bv-kaart h2 { font-size: 40px; }
+.bv-groot .bv-label { color: var(--bv-a); letter-spacing: .14em; }
+.bv-groot .bv-medaille::before { content: ''; position: absolute; inset: 0; z-index: 0; border-radius: 50%; border: 3px solid var(--bv-a); animation: bvRing 1.1s .8s ease-out both; }
+.bv-groot .bv-route { width: 200px; height: 200px; margin: -100px 0 0 -100px; }
+.bv-groot .bv-ringsvg { width: 190px; height: 190px; margin: -95px 0 0 -95px; }
+.bv-stralen {
+  position: absolute; left: 50%; top: 50%; z-index: 0; width: 440px; height: 440px; margin: -220px 0 0 -220px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--bv-a) 40%, transparent) 0 7deg, transparent 7deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 66%); mask-image: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: bvStralenIn 1s .2s both, bvDraai 18s linear infinite;
+}
+@keyframes bvStralenIn { from { opacity: 0; } }
+@keyframes bvDraai { to { transform: rotate(360deg); } }
+
+/* ---- De finish-badge (mega): groter dan alle andere, met vuurwerk en blijvend confetti ---- */
+.bv-mega .bv-kaart { width: min(100%, 380px); padding-top: 74px; box-shadow: 0 0 90px rgba(255, 200, 80, .22); border-color: rgba(255, 215, 106, .35); }
+.bv-mega .bv-medaille { width: 168px; height: 168px; margin-bottom: 44px; }
+.bv-mega .bv-ico { box-shadow: 0 0 0 12px color-mix(in srgb, var(--bv-b) 30%, transparent), 0 0 90px color-mix(in srgb, var(--bv-a) 75%, transparent); }
+.bv-mega .bv-ico .ico { width: 84px; height: 84px; }
+.bv-mega .bv-kaart h2 { font-size: 52px; letter-spacing: -.05em; }
+.bv-mega .bv-label { font-size: 12px; letter-spacing: .24em; }
+.bv-mega .bv-kaart h2 {
+  background: linear-gradient(100deg, #fff 35%, #FFD76A 50%, #fff 65%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: bvTekst .5s .55s both, bvGlinster 2.8s 1.3s linear infinite;
+}
+@keyframes bvGlinster { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+.bv-mega .bv-stralen { width: 600px; height: 600px; margin: -300px 0 0 -300px; -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 68%); mask-image: radial-gradient(circle, #000 10%, transparent 68%); }
+.bv-stralen.tegen { width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: .8; animation: bvStralenIn 1s .4s both, bvDraaiTerug 26s linear infinite; background: repeating-conic-gradient(from 9deg, color-mix(in srgb, #fff 30%, transparent) 0 3deg, transparent 3deg 22deg); }
+@keyframes bvDraaiTerug { to { transform: rotate(-360deg); } }
+.bv-ring2 { position: absolute; inset: -26px; z-index: 0; border-radius: 50%; border: 2px dashed var(--bv-a); opacity: .75; animation: bvStralenIn 1s .6s both, bvDraai 16s linear infinite; }
+.bv-mega .bv-medaille::before { animation: bvRing 1.3s .8s ease-out both; }
+.bv-mega .bv-medaille::after { animation: bvRing 1.3s 1.25s ease-out both; }
+.bv-sterren { position: absolute; left: 50%; top: 50%; z-index: 0; }
+.bv-sterren i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--h)) translateY(calc(var(--r) * -1 - 20px)) rotate(calc(var(--h) * -1)); }
+.bv-sterren b { display: block; width: 100%; height: 100%; background: #FFF3C4; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: bvTwinkel 1.8s calc(1s + var(--d)) ease-in-out infinite; }
+@keyframes bvTwinkel { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1.3) rotate(90deg); opacity: 1; } }
+/* Confetti dat blijft vallen */
+.bv-mega .bv-confetti i { animation: val 3.4s var(--d) linear infinite; }
+/* Vuurwerk: zeven uitbarstingen verspreid over het scherm, steeds opnieuw */
+.bv-vuurwerk { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.bv-vuurwerk > span { position: absolute; left: var(--x); top: var(--y); }
+.bv-vuurwerk i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: 0; animation: bvBurst 3s var(--d) ease-out infinite; }
+.bv-vuurwerk i:nth-child(even) { background: #fff; width: 4px; height: 4px; }
+@keyframes bvBurst {
+  0% { transform: rotate(var(--h)) translateY(0) scale(1); opacity: 1; }
+  30% { transform: rotate(var(--h)) translateY(-86px) scale(.9); opacity: 1; }
+  45% { transform: rotate(var(--h)) translateY(-104px) translateX(0) scale(.2); opacity: 0; }
+  100% { opacity: 0; }
+}
+.herinnering-tijd { display: grid; gap: 6px; font-size: 13px; color: var(--tekst-2); }
+.herinnering-tijd[hidden] { display: none; }
+.pauze-kaart { display: grid; gap: 12px; justify-items: start; margin-top: 4px; line-height: 1.5; }
+
+/* Hartslag */
+.hr-titel { margin: 18px 0 10px; }
+.hr-cijfers { margin-top: 0; }
+.verdeling + .sub { margin-top: 12px; }
+
+/* Route (minimalistische lijn) */
+.route-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.route-blok { width: min(100%, 260px); aspect-ratio: 1; margin: 4px auto 0; color: var(--accent); }
+.route-titel { margin-top: 14px; }
+.route-svg.teken path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: routeTeken 1.8s .3s ease-out forwards; }
+.route-svg.teken circle { opacity: 0; animation: routeDot .4s 1.9s forwards; }
+.route-svg.teken circle:first-of-type { animation-delay: .2s; }
+@keyframes routeTeken { to { stroke-dashoffset: 0; } }
+@keyframes routeDot { to { opacity: 1; } }
+
+/* Badges */
+.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.badge { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; padding: 9px; border-radius: 14px; background: var(--kaart-2); }
+.badge-ico { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-2); color: var(--tekst-3); }
+.badge.behaald .badge-ico { background: var(--blauw); color: #fff; }
+.badge:not(.behaald) .badge-tekst { opacity: .8; }
+.badge-tekst { display: grid; min-width: 0; }
+.badge-tekst strong { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge-tekst span { font-size: 12px; color: var(--tekst-2); }
+.badge-balk { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: var(--rand); overflow: hidden; }
+.badge-balk i { display: block; height: 100%; border-radius: 99px; background: var(--blauw-2); }
+
+/* Banner voor het weekoverzicht */
+.wrap-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--r-kaart);
+  background: linear-gradient(120deg, #2457B8, #7B5CFF);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 10px 26px -14px rgba(52, 120, 232, .7);
+}
+.wb-ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .18); animation: wbPuls 2.4s ease-in-out infinite; }
+@keyframes wbPuls { 50% { transform: scale(1.1); } }
+.wb-tekst { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.wb-tekst strong { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+.wb-tekst span { font-size: 13px; opacity: .85; }
+.wb-pijl .ico { width: 20px; height: 20px; }
+
+/* Weekoverzicht: schermvullende kaarten */
+.wrap-scherm { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(4, 5, 7, .9); animation: wrapIn .3s ease-out; }
+@keyframes wrapIn { from { opacity: 0; } }
+.wrap-kaart { position: relative; width: 100%; max-width: 440px; height: 100dvh; overflow: hidden; background: #0B0C0F; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+@media (min-width: 520px) { .wrap-kaart { height: min(calc(100dvh - 32px), 860px); border-radius: 28px; } }
+.wrap-balk { position: absolute; z-index: 5; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; gap: 4px; }
+.wrap-balk span { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--ak, #fff) 28%, transparent); }
+.wrap-balk i { display: block; height: 100%; width: 0; background: var(--ak, #fff); }
+.wrap-balk .klaar i { width: 100%; }
+.wrap-balk .nu i { animation: wrapVul 6.5s linear forwards; }
+.wrap-kaart.pauze .wrap-balk .nu i { animation-play-state: paused; }
+.wrap-kaart.laatste .wrap-balk .nu i { animation: none; width: 100%; }
+@keyframes wrapVul { from { width: 0; } to { width: 100%; } }
+.wrap-sluit { position: absolute; z-index: 6; top: calc(24px + env(safe-area-inset-top)); right: 6px; color: var(--ak, #fff); }
+.wrap-hint { position: absolute; z-index: 4; bottom: calc(22px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: var(--ak, #fff); opacity: .55; pointer-events: none; }
+.wrap-kaart.laatste .wrap-hint { display: none; }
+
+.wrap-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 92px 28px 76px;
+  background: linear-gradient(160deg, var(--w1), var(--w2));
+  color: var(--wt);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .35s;
+  overflow: hidden;
+}
+.wrap-slide.aan { opacity: 1; visibility: visible; }
+.wrap-slide::before, .wrap-slide::after { content: ''; position: absolute; border-radius: 50%; background: var(--wv); pointer-events: none; }
+.wrap-slide::before { width: 420px; height: 420px; right: -150px; top: -120px; }
+.wrap-slide::after { width: 300px; height: 300px; left: -110px; bottom: -90px; }
+.wrap-slide > * { position: relative; }
+.wrap-slide.aan > * { animation: wrapOp .6s cubic-bezier(.2, .8, .2, 1) both; }
+.wrap-slide.aan > :nth-child(2) { animation-delay: .08s; }
+.wrap-slide.aan > :nth-child(3) { animation-delay: .16s; }
+.wrap-slide.aan > :nth-child(4) { animation-delay: .24s; }
+.wrap-slide.aan > :nth-child(5) { animation-delay: .32s; }
+.wrap-slide.aan > :nth-child(6) { animation-delay: .4s; }
+.wrap-slide.aan > :nth-child(7) { animation-delay: .48s; }
+@keyframes wrapOp { from { opacity: 0; transform: translateY(24px); } }
+
+.w-label { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.w-groot { font-size: clamp(72px, 24vw, 112px); font-weight: 900; letter-spacing: -.06em; line-height: .92; }
+.w-getal { font-size: clamp(96px, 32vw, 150px); font-weight: 900; letter-spacing: -.07em; line-height: .9; font-variant-numeric: tabular-nums; }
+.w-getal small { font-size: .4em; letter-spacing: -.03em; opacity: .7; }
+.w-getal-m { font-size: clamp(64px, 22vw, 104px); }
+.w-eenheid { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.w-sub { font-size: 20px; font-weight: 600; opacity: .85; }
+.w-tekst { font-size: 17px; line-height: 1.4; opacity: .85; max-width: 30ch; }
+.w-pil { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 8px 14px; border-radius: 99px; background: color-mix(in srgb, var(--wt) 16%, transparent); font-size: 14px; font-weight: 700; }
+.w-pil .ico { width: 16px; height: 16px; }
+.w-balk { height: 10px; margin-top: 10px; border-radius: 99px; background: color-mix(in srgb, var(--wt) 18%, transparent); overflow: hidden; }
+.w-balk i { display: block; height: 100%; width: var(--b); border-radius: 99px; background: var(--wt); animation: wrapGroei 1.2s .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes wrapGroei { from { width: 0; } }
+.w-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.w-duo div { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--wt) 14%, transparent); }
+.w-duo strong { font-size: 28px; font-weight: 900; letter-spacing: -.03em; }
+.w-duo span { font-size: 12px; opacity: .8; }
+.w-ico-groot .ico { width: 44px; height: 44px; }
+.w-lijst { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.w-lijst li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--wt) 14%, transparent); font-size: 15px; }
+.w-lijst li span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.w-lijst .ico { width: 16px; height: 16px; }
+.w-lijst strong { font-weight: 800; text-align: right; }
+.w-lijst em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--wt); color: var(--w2); }
+.w-route { width: min(100%, 340px); aspect-ratio: 1; margin: 4px auto; color: #fff; }
+.w-routes { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
+.w-routes div { width: 64px; display: grid; gap: 4px; justify-items: center; }
+.w-routes span { font-size: 11px; opacity: .7; }
+.w-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.w-badges span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 99px; background: var(--wt); color: var(--w1); font-size: 14px; font-weight: 800; }
+.w-badges .ico { width: 16px; height: 16px; }
+.wrap-slide .w-klaar.knop { margin-top: 26px; background: #fff; color: #0A1F52; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap-slide.aan > *, .w-balk i, .wb-ico, .route-svg.teken path, .route-svg.teken circle { animation: none; }
+  .route-svg.teken path { stroke-dashoffset: 0; }
+  .route-svg.teken circle { opacity: 1; }
+}

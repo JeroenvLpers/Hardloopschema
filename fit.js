@@ -124,7 +124,17 @@ function fitPunten(bytes) {
       if (afst != null) {
         const m = afst / 100;
         const vorige = punten[punten.length - 1];
-        punten.push({ t: ts - pauze, d: vorige && m < vorige.d ? vorige.d : m });
+        // Positie (veld 0 en 1, in 'semicircles') en hartslag (veld 3), als het horloge die heeft opgeslagen
+        let lat = null, lon = null;
+        const fLat = d.velden.find((f) => f.nr === 0 && f.len === 4);
+        const fLon = d.velden.find((f) => f.nr === 1 && f.len === 4);
+        if (fLat && fLon) {
+          const a = v.getInt32(p + fLat.off, d.little), b = v.getInt32(p + fLon.off, d.little);
+          if (a !== 0x7FFFFFFF && b !== 0x7FFFFFFF && (a !== 0 || b !== 0)) { lat = a * (180 / 2147483648); lon = b * (180 / 2147483648); }
+        }
+        const fHr = d.velden.find((f) => f.nr === 3 && f.len === 1);
+        const hr = fHr ? bytes[p + fHr.off] : 0;
+        punten.push({ t: ts - pauze, d: vorige && m < vorige.d ? vorige.d : m, lat, lon, hr: hr > 0 && hr < 255 ? hr : 0 });
       }
     }
     p += d.len;
@@ -168,4 +178,61 @@ function fitBesteTijd(punten, meter) {
   return isFinite(beste) && beste > 0 ? beste : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { zipFit, fitPunten, fitBesteTijd };
+// ---------- Route en hartslag ----------
+
+// Douglas-Peucker: welke punten blijven nodig om de lijn binnen 'eps' meter te volgen
+function fitVereenvoudig(pts, eps) {
+  const n = pts.length, houd = new Uint8Array(n);
+  houd[0] = houd[n - 1] = 1;
+  const stapel = [[0, n - 1]];
+  while (stapel.length) {
+    const [a, b] = stapel.pop();
+    const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    let max = 0, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const x = pts[i][0], y = pts[i][1];
+      const afstand = len ? Math.abs(dy * (x - ax) - dx * (y - ay)) / len : Math.hypot(x - ax, y - ay);
+      if (afstand > max) { max = afstand; idx = i; }
+    }
+    if (max > eps && idx > 0) { houd[idx] = 1; stapel.push([a, idx], [idx, b]); }
+  }
+  const uit = [];
+  for (let i = 0; i < n; i++) if (houd[i]) uit.push(i);
+  return uit;
+}
+
+/*
+ * De gelopen route als een lijn van hooguit ~250 punten: [[lat, lon], ...] in eenheden van 0,00001 graad
+ * (circa 1 meter). Null als er geen gps is (bijvoorbeeld op de loopband).
+ */
+function fitRoute(punten) {
+  const gps = punten.filter((p) => p.lat != null);
+  if (gps.length < 20) return null;
+  const midLat = gps.reduce((s, p) => s + p.lat, 0) / gps.length;
+  const kx = Math.cos((midLat * Math.PI) / 180) * 111320, ky = 110540;
+  const xy = gps.map((p) => [p.lon * kx, p.lat * ky]);
+  let eps = 3, houd;
+  do { houd = fitVereenvoudig(xy, eps); eps *= 1.5; } while (houd.length > 250);
+  return houd.map((i) => [Math.round(gps[i].lat * 1e5), Math.round(gps[i].lon * 1e5)]);
+}
+
+/*
+ * Hoe lang je op welke hartslag zat: seconden per hokje van 5 slagen/min, vanaf 60 (32 hokjes: 60 t/m 219).
+ * Null als er te weinig hartslag in het bestand zit.
+ */
+function fitHartslag(punten) {
+  const hist = new Array(32).fill(0);
+  let totaal = 0;
+  for (let i = 1; i < punten.length; i++) {
+    const p = punten[i];
+    if (!p.hr) continue;
+    const dt = p.t - punten[i - 1].t;
+    if (dt <= 0 || dt > 15) continue; // pauze of gat in de meting
+    hist[Math.min(31, Math.max(0, Math.floor((p.hr - 60) / 5)))] += dt;
+    totaal += dt;
+  }
+  return totaal >= 60 ? hist.map(Math.round) : null;
+}
+
+if (typeof module !== 'undefined') module.exports = { zipFit, fitPunten, fitBesteTijd, fitRoute, fitHartslag };

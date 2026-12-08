@@ -35,8 +35,7 @@ const som = (lijst, f) => lijst.reduce((n, x) => n + f(x), 0);
 // Voor testen kun je ?datum=2026-12-03 achter het adres zetten.
 function vandaagISO() {
   const test = new URLSearchParams(location.search).get('datum');
-  if (test && /^\d{4}-\d{2}-\d{2}$/.test(test)) return test;
-  return new Intl.DateTimeFormat('en-CA', {
+  if (test && /^\d{4}-\d{2}-\d{2}$/.test(test)) return test;  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
 }
@@ -181,8 +180,7 @@ function doelTempo(t) {
 /* ---------- Opslag op de telefoon ---------- */
 
 function laad() {
-  const leeg = { klaar: {}, gelopen: {}, verplaatst: {}, dagen: null };
-  try {
+  const leeg = { klaar: {}, gelopen: {}, verplaatst: {}, dagen: null };  try {
     const s = JSON.parse(localStorage.getItem(OPSLAG));
     if (s) return { ...leeg, ...s };
   } catch (e) { /* niets opgeslagen of geen toegang */ }
@@ -191,6 +189,7 @@ function laad() {
 
 function bewaar() {
   try { localStorage.setItem(OPSLAG, JSON.stringify(staat)); } catch (e) { /* negeren */ }
+  herinneringPlanning(); // houdt de herinnering bij (zie herinnering.js); doet niets als die uit staat
 }
 
 /* ---------- Toestand ---------- */
@@ -204,6 +203,7 @@ const ui = {
   maand: [2026, 11],   // getoonde maand [jaar, maand 0-11]
   statsTab: 'week',    // week | maand | alles
   detail: null,        // id van de geopende training
+  raceKm: 'wed',       // afstand van de racevoorspelling: '5' | '10' | 'wed'
 };
 
 const gekozenDagen = () => (staat.dagen || schema.standaardDagen).slice().sort((a, b) => a - b);
@@ -212,15 +212,64 @@ function huidigeWeek() {
   return klem(Math.floor((vandaag - start) / 7), 0, schema.weken.length - 1);
 }
 
-// Alle trainingen van een week, met hun dag (1 = ma ... 7 = zo) en datum.
+/*
+ * Schema verschuiven: een pauzeweek (ziek, vakantie) is een kalenderweek zonder training.
+ * De rest van het schema schuift dan een week op. De wedstrijd blijft op zijn datum staan,
+ * dus per pauzeweek vervalt één schemaweek: telkens de weken vlak voor de afbouw en de
+ * wedstrijdweek (week n-2, n-3, ...). Zo blijven de laatste twee weken altijd intact.
+ */
+const MAX_PAUZES = 3;
+
+function weekPlan() {
+  const n = schema.weken.length;
+  const pauzes = [...new Set((staat.pauzes || []).filter((c) => c >= 0 && c <= n - 3))].sort((a, b) => a - b).slice(0, MAX_PAUZES);
+  const vervalt = pauzes.map((_, i) => n - 3 - i);
+  const kalender = [], schemaweken = [];
+  for (let c = 0; c < n; c++) if (!pauzes.includes(c)) kalender.push(c);
+  for (let s = 0; s < n; s++) if (!vervalt.includes(s)) schemaweken.push(s);
+  const koppel = new Map(kalender.map((c, i) => [c, schemaweken[i]]));
+  // index(c): schemaweek die in kalenderweek c loopt (null = pauzeweek)
+  return { pauzes, vervalt, index: (c) => (koppel.has(c) ? koppel.get(c) : null) };
+}
+
+// Alle trainingen van een kalenderweek, met hun dag (1 = ma ... 7 = zo) en datum.
 function trainingenVan(w) {
+  const s = weekPlan().index(w);
+  if (s === null) return [];
   const dagen = gekozenDagen();
-  return schema.weken[w].trainingen.map((t, i) => {
-    const id = `w${w + 1}-${i + 1}`;
+  return schema.weken[s].trainingen.map((t, i) => {
+    const id = `w${s + 1}-${i + 1}`;
     const standaard = t.vasteDag || dagen[i] || dagen[dagen.length - 1];
     const dag = t.vasteDag || staat.verplaatst[id] || standaard;
-    return { id, w, t, dag, standaard, datum: start + w * 7 + dag - 1 };
+    return { id, w, sw: s, t, dag, standaard, datum: start + w * 7 + dag - 1 };
   }).sort((a, b) => a.dag - b.dag);
+}
+
+// Mag deze week overgeslagen worden? Alleen de huidige of een komende week zonder afgevinkte training.
+function kanPauzeren(c) {
+  const plan = weekPlan();
+  const items = trainingenVan(c);
+  return items.length > 0 && c >= huidigeWeek() && c <= schema.weken.length - 3
+    && plan.pauzes.length < MAX_PAUZES && !items.some((x) => isKlaar(x) || staat.gelopen[x.id]);
+}
+
+function pauzeWeek(c) {
+  if (!kanPauzeren(c)) return;
+  const plan = weekPlan();
+  const vervalt = schema.weken.length - 3 - plan.pauzes.length;
+  const wk = schema.weken[vervalt];
+  const tekst = `Week ${c + 1} overslaan?\n\nJe schema schuift een week op. De wedstrijd blijft op ${kort(race, false)}, dus schemaweek ${vervalt + 1} (${km(som(wk.trainingen, (t) => t.km))}) vervalt. Je afbouw en de wedstrijdweek blijven zoals ze zijn.\n\nJe kunt dit later ongedaan maken.`;
+  if (!confirm(tekst)) return;
+  staat.pauzes = [...plan.pauzes, c];
+  bewaar();
+  ui.week = c;
+  teken();
+}
+
+function pauzeWeg(c) {
+  staat.pauzes = weekPlan().pauzes.filter((p) => p !== c);
+  bewaar();
+  teken();
 }
 
 const alle = () => schema.weken.flatMap((_, w) => trainingenVan(w));
@@ -368,9 +417,23 @@ function geldigeLopen(tot) {
   return alle().filter((x) => x.t.soort !== 'wedstrijd' && x.datum <= tot && inspanningen(x).length);
 }
 
-function voorspelling(opDag = vandaag) {
+// Afstand van de wedstrijd zelf (km)
+function wedstrijdKm() {
   const wedstrijd = alle().find((x) => x.t.soort === 'wedstrijd');
-  const afstand = wedstrijd ? wedstrijd.t.km : leesGetal(schema.wedstrijd.afstand);
+  return wedstrijd ? wedstrijd.t.km : leesGetal(schema.wedstrijd.afstand);
+}
+
+// Afstanden waarvoor je een eindtijd kunt zien: 5 km, 10 km en de wedstrijd zelf, van kort naar lang
+function raceAfstanden() {
+  const wed = wedstrijdKm();
+  const lijst = [[5, '5'], [10, '10']].filter(([k]) => Math.abs(k - wed) > 0.05).map(([k, id]) => ({ id, km: k, label: `${k} km` }));
+  lijst.push({ id: 'wed', km: wed, label: km(wed) });
+  return lijst.sort((a, b) => a.km - b.km);
+}
+const gekozenRace = () => raceAfstanden().find((r) => r.id === ui.raceKm) || raceAfstanden().find((r) => r.id === 'wed');
+
+function voorspelling(opDag = vandaag, gevraagdKm = null) {
+  const afstand = gevraagdKm || wedstrijdKm();
   let lopen = geldigeLopen(opDag);
   let anker = opDag, oud = false;
 
@@ -382,24 +445,27 @@ function voorspelling(opDag = vandaag) {
   lopen = lopen.filter((x) => x.datum > anker - VENSTER && x.datum <= anker);
 
   let beste = null;
+  const kandidaten = [];
   for (const x of lopen) {
     for (const e of inspanningen(x)) {
       const tijd = e.sec * Math.pow(afstand / e.km, 1.06);
-      if (!beste || tijd < beste.tijd) beste = { tijd, x, km: e.km, sec: e.sec };
+      kandidaten.push({ tijd, x, km: e.km, sec: e.sec, deel: !!e.deel });
+      if (!beste || tijd < beste.tijd) beste = { tijd, x, km: e.km, sec: e.sec, deel: !!e.deel };
     }
   }
-  return beste && { ...beste, afstand, tempo: beste.tijd / afstand, aantal: lopen.length, oud, anker };
+  kandidaten.sort((a, b) => a.tijd - b.tijd);
+  return beste && { ...beste, afstand, tempo: beste.tijd / afstand, aantal: lopen.length, oud, anker, kandidaten };
 }
 
 // Voorspelde eindtijd aan het eind van elke week tot nu toe (voor het verlooplijntje)
-function voorspellingVerloop() {
+function voorspellingVerloop(afstand = null) {
   const punten = [];
   for (let w = 0; w <= huidigeWeek(); w++) {
     const eind = Math.min(start + w * 7 + 6, vandaag);
     if (eind < start) continue;
     const lopen = geldigeLopen(eind).filter((x) => x.datum > eind - VENSTER);
     if (!lopen.length) continue;
-    punten.push({ w, tijd: voorspelling(eind).tijd });
+    punten.push({ w, tijd: voorspelling(eind, afstand).tijd });
   }
   return punten;
 }
@@ -542,6 +608,8 @@ function tekenHome() {
       <p class="label doel-regel">${ico('flag')}<span>${esc(w.naam)} · ${esc(w.afstand)} · ${kort(race, false)} ${jaar(race)}</span></p>
     </header>
 
+    ${wrappedBanner()}
+
     <div class="home-raster">
       <div class="ha-volgende">${volgendeKaart(v)}</div>
 
@@ -642,11 +710,16 @@ function schemaWeek() {
   const eerste = start + ui.week * 7;
   const items = trainingenVan(ui.week);
   const gedaan = items.filter(isKlaar).length;
-  const compleet = gedaan === items.length;
-  const label = schema.weken[ui.week].label;
+  const compleet = items.length > 0 && gedaan === items.length;
+  const plan = weekPlan();
+  const rustweek = plan.index(ui.week) === null;
+  const label = rustweek ? 'Pauzeweek' : schema.weken[plan.index(ui.week)].label;
   const groot = items.find((x) => !isKlaar(x) && x.datum >= vandaag);
   const v = volgende();
   const dagen = Array.from({ length: 7 }, (_, i) => eerste + i);
+  const overzicht = !rustweek && wrappedBeschikbaar(ui.week)
+    ? `<button class="chip" type="button" data-wrapped="${ui.week}">${ico('zap')}Weekoverzicht</button>` : '';
+  const pauzeKnop = kanPauzeren(ui.week) ? `<button class="chip" type="button" data-pauze="${ui.week}">Week overslaan</button>` : '';
 
   return `
     <div class="weeknav">
@@ -658,11 +731,15 @@ function schemaWeek() {
       <button class="icoknop" type="button" data-weekstap="1" aria-label="Volgende week"${ui.week === n - 1 ? ' disabled' : ''}>${ico('chevronRight')}</button>
     </div>
     <div class="weekstatus">
-      <span class="weekteller${compleet ? ' compleet' : ''}">${compleet ? `<span class="vink-rond">${ico('check')}</span>` : ''}${gedaan}/${items.length} voltooid</span>
-      <span class="sub">· ${km(som(items, (x) => x.t.km))} gepland</span>
+      ${rustweek ? '<span class="weekteller">Geen trainingen</span>' : `<span class="weekteller${compleet ? ' compleet' : ''}">${compleet ? `<span class="vink-rond">${ico('check')}</span>` : ''}${gedaan}/${items.length} voltooid</span>
+      <span class="sub">· ${km(som(items, (x) => x.t.km))} gepland</span>`}
       ${ui.week !== huidigeWeek() ? '<button class="chip" type="button" data-naarnu>Naar deze week</button>' : ''}
+      ${overzicht}${pauzeKnop}
     </div>
-    ${tijdlijn(dagen, { grootId: groot && groot.id, volgendeId: v && v.id })}
+    ${rustweek ? `<div class="kaart pauze-kaart">
+        <p><strong>Rustweek.</strong> Deze week staat er geen training gepland. Je schema schuift een week op en de wedstrijd blijft op ${kort(race, false)}.</p>
+        ${ui.week >= huidigeWeek() ? `<button class="chip" type="button" data-pauzeweg="${ui.week}">Pauze ongedaan maken</button>` : ''}
+      </div>` : tijdlijn(dagen, { grootId: groot && groot.id, volgendeId: v && v.id })}
     <div class="voet-kunst" aria-hidden="true">${bergen(31 + ui.week, { top: 0.3, onder: 0.6 })}</div>`;
 }
 
@@ -714,9 +791,11 @@ function schemaMaand() {
 
 function schemaAlles() {
   const nu = huidigeWeek();
-  return `<ol class="weken-lijst">${schema.weken.map((wk, i) => {
+  const plan = weekPlan();
+  return `<ol class="weken-lijst">${schema.weken.map((_, i) => {
     const eerste = start + i * 7;
     const items = trainingenVan(i);
+    const wk = plan.index(i) === null ? { label: 'Pauze' } : schema.weken[plan.index(i)];
     const gedaan = items.filter(isKlaar).length;
     const stippen = items.map((x) => `<i class="stip ${isKlaar(x) ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open'}"></i>`).join('');
     return `<li><button type="button" class="week-rij${i === nu ? ' nu' : ''}" data-naarweek="${i}">
@@ -821,6 +900,8 @@ function tekenStats() {
 
       ${raceKaart()}
       ${recordKaart()}
+      ${badgeKaart()}
+      ${hartslagKaart()}
 
       <section class="kaart grafiek-kaart" aria-label="Tempoverdeling">
         <div class="gk-kop"><h2>Tempoverdeling</h2><span class="sub">per km</span></div>
@@ -848,16 +929,19 @@ function tekenStats() {
 
 // Racevoorspelling: eindtijd, tempo en snelheid
 function raceKaart() {
-  const v = voorspelling();
+  const keuze = gekozenRace();
+  const v = voorspelling(vandaag, keuze.km);
   const w = schema.wedstrijd;
-  const kop = `<div class="gk-kop"><h2>Racevoorspelling</h2><span class="sub">${esc(w.afstand)} · ${kort(race, false)}</span></div>`;
+  const isWed = keuze.id === 'wed';
+  const kop = `<div class="gk-kop"><h2>Racevoorspelling</h2><span class="sub">${isWed ? `${esc(w.afstand)} · ${kort(race, false)}` : esc(keuze.label)}</span></div>
+    ${segment('racekm', raceAfstanden().map((r) => [r.id, r.label]), keuze.id)}`;
   if (!v) {
     return `<section class="kaart grafiek-kaart race-kaart" aria-label="Racevoorspelling">${kop}
       <p class="leeg">Vul bij een training van minimaal 3 km je gelopen km én tijd in. Dan rekent de app je verwachte eindtijd uit.</p>
     </section>`;
   }
   return `<section class="kaart grafiek-kaart race-kaart" aria-label="Racevoorspelling">${kop}
-    ${raceHoofd(v)}
+    ${raceHoofd(v, keuze)}
     <div class="rv-cijfers">
       <div><span class="label">${ico('timer')}Tempo</span><strong>${tempoTekst(v.tempo)}<small> /km</small></strong></div>
       <div><span class="label">${ico('gauge')}Snelheid</span><strong>${getal(3600 / v.tempo)}<small> km/u</small></strong></div>
@@ -866,17 +950,72 @@ function raceKaart() {
 }
 
 // Verwachte eindtijd, met eronder hoeveel sneller/langzamer sinds de eerste week
-function raceHoofd(v) {
-  const p = voorspellingVerloop();
+function raceHoofd(v, keuze) {
+  const p = voorspellingVerloop(keuze.km);
+  const titel = keuze.id === 'wed' ? 'Verwachte eindtijd' : `Verwachte tijd ${keuze.label}`;
   const verschil = p.length >= 2 ? p[p.length - 1].tijd - p[0].tijd : 0;
   const trend = Math.abs(verschil) < 1 ? '' : verschil < 0
     ? `<span class="verschil">${ico('trendUp')}${klok(-verschil)} sneller <span>sinds week ${p[0].w + 1}</span></span>`
     : `<span class="verschil min">${ico('trendDown')}${klok(verschil)} langzamer <span>sinds week ${p[0].w + 1}</span></span>`;
-  return `<div class="rv-hoofd">
-    <span class="label">${ico('flag')}Verwachte eindtijd</span>
+  return `<button class="rv-hoofd" type="button" data-uitleg="eindtijd" aria-label="${titel} ${klok(v.tijd)}. Tik voor uitleg over de berekening">
+    <span class="label">${ico('flag')}${titel}</span>
+    <span class="rv-info" aria-hidden="true">${ico('info')}</span>
     <p class="rv-tijd">${klok(v.tijd)}</p>
     ${trend}
-  </div>`;
+  </button>`;
+}
+
+// Uitleg bij de verwachte eindtijd: welke loop, welke formule, welke andere lopen er meededen
+function openUitleg() {
+  const keuze = gekozenRace();
+  const v = voorspelling(vandaag, keuze.km);
+  if (!v) return;
+  const p = voorspellingVerloop(keuze.km);
+  const verschil = p.length >= 2 ? p[p.length - 1].tijd - p[0].tijd : 0;
+  const van = v.anker - VENSTER + 1;
+  const bron = (e) => (garminAct(e.x.id) ? (e.deel ? 'snelste 5 km van je Garmin-loop' : 'hele Garmin-loop') : 'hele loop');
+  const rijen = v.kandidaten.slice(0, 6).map((e, i) => `<li class="${i === 0 ? 'wint' : ''}">
+      <span class="rc-tekst"><span class="rc-label">${km(e.km)} in ${klok(e.sec)}</span>
+      <span class="rc-sub">${kort(e.x.datum)} · ${esc(titelVan(e.x))} · ${bron(e)}</span></span>
+      <strong class="rc-waarde">${klok(e.tijd)}</strong></li>`).join('');
+  const meer = v.kandidaten.length - 6;
+
+  $('uitlegInhoud').innerHTML = `
+    <div class="uitleg-kop">
+      <span class="greep" aria-hidden="true"></span>
+      <button class="icoknop" type="button" data-sluit aria-label="Sluiten">${ico('x')}</button>
+    </div>
+    <div class="detail-body">
+      <span class="label">${ico('flag')}${keuze.id === 'wed' ? 'Verwachte eindtijd' : 'Verwachte tijd'}</span>
+      <h2 class="uitleg-titel">${klok(v.tijd)} <small>op ${esc(keuze.label)}</small></h2>
+      <p class="sub">Een schatting van je tijd ${keuze.id === 'wed' ? 'op de wedstrijd' : `op ${esc(keuze.label)}`} (${tempoTekst(v.tempo)} /km), gebaseerd op je eigen lopen.</p>
+
+      <h3 class="sectietitel">Waar is het op gebaseerd?</h3>
+      <p class="uitleg-tekst">Je beste prestatie van de laatste 4 weken: <strong>${km(v.km)} in ${klok(v.sec)}</strong> (${kort(v.x.datum)} · ${esc(titelVan(v.x))}, ${bron(v)}).</p>
+      ${v.oud ? `<p class="uitleg-noot">Je hebt de laatste 4 weken geen loop ingevuld. Daarom gebruikt de app de 4 weken rond je laatste loop (${kort(van, false)} t/m ${kort(v.anker, false)}).</p>` : ''}
+
+      <h3 class="sectietitel">Zo wordt het berekend</h3>
+      <div class="formule">
+        <span class="formule-naam">Formule van Riegel</span>
+        <code>tijd = T × (D ÷ d)<sup>1,06</sup></code>
+        <span class="formule-uit">${klok(v.sec)} × (${getal(v.afstand, 4)} ÷ ${getal(v.km, 2)})<sup>1,06</sup> = <strong>${klok(v.tijd)}</strong></span>
+      </div>
+      <ol class="uitleg-stappen">
+        <li><strong>Welke lopen tellen mee?</strong> Alle lopen van minimaal 3 km met km én tijd, uit de 4 weken tot ${v.oud ? kort(v.anker, false) : 'vandaag'} (${v.aantal} ${v.aantal === 1 ? 'loop' : 'lopen'}). De wedstrijd zelf telt niet mee. Bij een Garmin-loop kijkt de app naar je snelste 5 km, zodat rustige herstelstukken van een interval je tijd niet drukken.</li>
+        <li><strong>Omrekenen.</strong> Elk stuk wordt omgerekend naar de wedstrijdafstand (T = jouw tijd, d = jouw afstand, D = ${getal(v.afstand, 4)} km). De 1,06 zorgt dat je op langere afstanden iets langzamer wordt.</li>
+        <li><strong>De snelste telt.</strong> De laagste omgerekende tijd is je verwachte eindtijd. Door het venster van 4 weken beweegt de tijd mee met je vorm: oude lopen vallen vanzelf af.</li>
+      </ol>
+
+      <h3 class="sectietitel">Alle meetellende prestaties</h3>
+      <ul class="records uitleg-lijst">${rijen}</ul>
+      ${meer > 0 ? `<p class="sub">En nog ${meer} andere.</p>` : ''}
+      ${Math.abs(verschil) >= 1 ? `<p class="uitleg-tekst">Sinds week ${p[0].w + 1} is je voorspelling <strong>${klok(Math.abs(verschil))} ${verschil < 0 ? 'sneller' : 'langzamer'}</strong> geworden (${klok(p[0].tijd)} → ${klok(p[p.length - 1].tijd)}).</p>` : ''}
+
+      <p class="uitleg-noot">Let op: dit is een schatting, geen garantie. Hij klopt het best als je weken lang goed hebt getraind en je beste loop minstens een flink deel van de wedstrijdafstand is. Hitte, parcours en dagvorm maken uiteindelijk het verschil.</p>
+    </div>`;
+  const dlg = $('uitleg');
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.sheet-binnen').scrollTop = 0;
 }
 
 // Beste prestaties over het hele schema
@@ -1002,6 +1141,8 @@ function garminBlok(x, g) {
   return `<div class="garmin-blok">
     <h4 class="label">${ico('zap')}Van Garmin · ${esc(a.naam || 'Loop')}</h4>
     <ul class="records">${rijen.join('')}</ul>
+    ${garminRoute(a) ? `<h4 class="label route-titel">${ico('route')}Jouw route</h4><div class="route-blok">${routeSvg(garminRoute(a))}</div>` : ''}
+    ${hrBlok(a)}
     <p class="sub">${eigen ? 'Je hebt zelf km of tijd ingevuld, dus de statistieken gebruiken jouw cijfers. Maak beide velden leeg om weer die van Garmin te gebruiken.' : 'Km en tijd zijn ingevuld vanuit Garmin. Pas je iets aan, dan gebruikt de app jouw cijfers.'}</p>
   </div>`;
 }
@@ -1082,6 +1223,7 @@ window.addEventListener('hashchange', naarPagina);
 function wisselKlaar(id) {
   const x = vind(id);
   if (!x) return;
+  const badgesVoor = new Set(behaaldeBadges());
   if (staat.klaar[id]) delete staat.klaar[id];
   else staat.klaar[id] = true;
   bewaar();
@@ -1089,7 +1231,18 @@ function wisselKlaar(id) {
   if (!staat.klaar[id]) return;
 
   document.querySelectorAll(`[data-check="${id}"]`).forEach((el) => el.classList.add('pop'));
-  if (x.t.soort === 'wedstrijd') return finish();
+  if (x.t.soort === 'wedstrijd') {
+    // Eerst de finish-badge (de grootste viering), daarna het finishscherm met je tijd
+    const nieuw = badges().filter((b) => b.behaald && !badgesVoor.has(b.id)).sort((a, b) => (a.id === 'race') - (b.id === 'race'));
+    setTimeout(() => badgeViering(nieuw, finish, 'Naar je finish'), 650);
+    return;
+  }
+  const nieuweBadges = badges().filter((b) => b.behaald && !badgesVoor.has(b.id));
+  if (nieuweBadges.length) {
+    // Eerst het vinkje zien poppen, dan de viering
+    setTimeout(() => badgeViering(nieuweBadges), 650);
+    return;
+  }
   if (trainingenVan(x.w).every(isKlaar)) {
     tril([20, 80, 40]);
     toast(`Week ${x.w + 1} voltooid`, 'Alle trainingen van deze week zijn klaar.');
@@ -1109,6 +1262,140 @@ function toast(titel, tekst) {
   (detail.open ? detail : document.body).append(el);
   setTimeout(() => el.classList.add('weg'), 2800);
   setTimeout(() => el.remove(), 3300);
+}
+
+/*
+ * Viering voor een nieuwe badge: een eigen scherm met animatie. Het is een <dialog>, zodat het ook
+ * boven het trainingsdetail komt. Behaal je er meerdere tegelijk, dan komen ze na elkaar.
+ */
+const badgeWachtrij = [];
+
+let badgeNa = null; // wat er gebeurt als alle badges bekeken zijn, bijvoorbeeld het finishscherm
+
+function badgeViering(lijst, daarna, knopTekst) {
+  badgeWachtrij.push(...lijst);
+  if (daarna) badgeNa = { actie: daarna, tekst: knopTekst };
+  if (!document.querySelector('.badge-viering')) badgeVolgende();
+}
+
+// Welke animatie bij welke badge past, en welke badges een grote mijlpaal zijn
+const BADGE_THEMA = {
+  eerste: 'stappen',
+  km25: 'route', km50: 'route', km100: 'route', km200: 'route', km300: 'route',
+  lang10: 'berg', lang15: 'berg', lang20: 'berg',
+  snel: 'bliksem',
+  reeks5: 'vlam', reeks15: 'vlam',
+  week1: 'ring', week5: 'ring',
+  half: 'roos',
+  race: 'beker',
+};
+const BADGE_GROOT = new Set(['km100', 'km200', 'km300', 'lang20', 'reeks15', 'week5', 'half', 'race']);
+const BADGE_MEGA = new Set(['race']); // de allergrootste: vuurwerk, stralen en confetti die blijft vallen
+// Kleuren voor de stipjes en het confetti (de kleuren van de medaille zelf staan in style.css)
+const BADGE_KLEUREN = {
+  stappen: ['#78A9FF', '#3478E8', '#F4F4F2', '#FFC94D'],
+  route: ['#5EEAD4', '#22B8CF', '#F4F4F2', '#78A9FF'],
+  berg: ['#A5B4FF', '#6D7DF0', '#F4F4F2', '#FFC94D'],
+  bliksem: ['#FFE066', '#FFB020', '#FFFFFF', '#FFF3B0'],
+  vlam: ['#FFB347', '#FF6B2C', '#FFD27A', '#FFF1D6'],
+  ring: ['#6EE7A8', '#2FBF7A', '#F4F4F2', '#B8F5D3'],
+  roos: ['#FF8A8A', '#F0566A', '#F4F4F2', '#FFD1D1'],
+  beker: ['#FFD76A', '#E3A21A', '#FFF3C4', '#F4F4F2'],
+};
+
+function badgeVolgende() {
+  const b = badgeWachtrij.shift();
+  if (!b) {
+    const na = badgeNa;
+    badgeNa = null;
+    if (na) na.actie();
+    return;
+  }
+  const alleBadges = badges();
+  const aantal = alleBadges.filter((x) => x.behaald).length;
+  const thema = BADGE_THEMA[b.id] || 'stappen';
+  const groot = BADGE_GROOT.has(b.id);
+  const mega = BADGE_MEGA.has(b.id);
+  const kleuren = BADGE_KLEUREN[thema];
+  const rnd = (a, z) => a + Math.random() * (z - a);
+
+  // Stipjes (of vonken bij de bliksem) die vanuit de medaille wegschieten
+  const stippen = Array.from({ length: groot ? 40 : 22 }, (_, i) =>
+    `<i style="--h:${(i * 360 / (groot ? 40 : 22) + rnd(0, 10)).toFixed(0)}deg;--a:${(groot ? rnd(90, 200) : rnd(70, 130)) | 0}px;--d:${rnd(0, 0.25).toFixed(2)}s;--c:${kleuren[i % 4]}"></i>`).join('');
+
+  // Wat bij dit soort badge hoort: rond de medaille, in de kaart, en tussen medaille en tekst
+  let rond = '', inKaart = '', tussen = '';
+  if (thema === 'stappen') {
+    tussen = `<span class="bv-sporen" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i style="--i:${i}">${ico('footprints')}</i>`).join('')}</span>`;
+  } else if (thema === 'route') {
+    rond = `<svg class="bv-route" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M16 78C4 50 14 22 40 12S88 14 92 42S80 90 50 94S20 90 16 78" pathLength="1"/>
+      ${groot ? '<path class="tweede" d="M8 62C0 30 30 2 58 5S99 30 95 62S66 99 36 97" pathLength="1"/>' : ''}
+      <circle cx="16" cy="78" r="2.8"/></svg>`;
+  } else if (thema === 'berg') {
+    inKaart = `<div class="kunst" aria-hidden="true">${bergen(groot ? 7 : 3, { top: groot ? 0.22 : 0.4, onder: 0.8, hoogte: groot ? 1.25 : 1 })}</div>`;
+  } else if (thema === 'bliksem') {
+    inKaart = '<span class="bv-flits" aria-hidden="true"></span>';
+  } else if (thema === 'vlam') {
+    rond = `<span class="bv-gloed" aria-hidden="true"></span><span class="bv-vonken" aria-hidden="true">${Array.from({ length: groot ? 22 : 14 }, (_, i) =>
+      `<i style="--x:${rnd(-52, 52).toFixed(0)}px;--w:${rnd(-24, 24).toFixed(0)}px;--d:${rnd(0.3, 2.2).toFixed(2)}s;--t:${rnd(1.1, 1.9).toFixed(2)}s;--c:${kleuren[i % 4]}"></i>`).join('')}</span>`;
+  } else if (thema === 'ring') {
+    rond = b.id === 'week5'
+      ? `<svg class="bv-ringsvg" viewBox="0 0 100 100" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<circle class="ra" style="--i:${i}" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="17 83" transform="rotate(${i * 72} 50 50)"/>`).join('')}</svg>`
+      : '<svg class="bv-ringsvg" viewBox="0 0 100 100" aria-hidden="true"><circle class="r1" cx="50" cy="50" r="47" pathLength="100"/></svg>';
+  } else if (thema === 'roos') {
+    rond = `<span class="bv-roos" aria-hidden="true">${[0, 1, 2].map((k) => `<i style="--k:${k}"></i>`).join('')}</span>`;
+  }
+  if (groot) rond = `<span class="bv-stralen" aria-hidden="true"></span>${rond}`;
+  if (mega) {
+    // Een tweede, tegengesteld draaiende laag stralen, een stippellijn om de medaille en twinkelende sterren
+    rond = `<span class="bv-stralen tegen" aria-hidden="true"></span>${rond}<span class="bv-ring2" aria-hidden="true"></span>
+      <span class="bv-sterren" aria-hidden="true">${Array.from({ length: 10 }, (_, i) =>
+        `<i style="--h:${i * 36 + 18}deg;--r:${(rnd(100, 135)) | 0}px;--d:${rnd(0.4, 2).toFixed(2)}s"><b></b></i>`).join('')}</span>`;
+  }
+  const vuurwerk = mega
+    ? `<div class="bv-vuurwerk" aria-hidden="true">${[[18, 20], [82, 16], [50, 8], [10, 58], [90, 54], [28, 84], [74, 86]].map(([x, y], n) =>
+      `<span style="--x:${x}%;--y:${y}%;--d:${(0.6 + n * 0.45).toFixed(2)}s;--c:${kleuren[n % 4]}">${Array.from({ length: 16 }, (_, k) => `<i style="--h:${k * 22.5}deg"></i>`).join('')}</span>`).join('')}</div>`
+    : '';
+
+  const confetti = groot
+    ? `<div class="confetti bv-confetti" aria-hidden="true">${Array.from({ length: mega ? 90 : 50 }, (_, i) =>
+      `<i style="--x:${rnd(0, 100).toFixed(1)}%;--d:${rnd(0.3, 1.6).toFixed(2)}s;--r:${rnd(0, 360) | 0}deg;--c:${kleuren[i % 4]}"></i>`).join('')}</div>`
+    : '';
+  const soortTekst = mega ? 'Finisher' : groot ? 'Mijlpaal' : 'Nieuwe badge';
+  const icoon = thema === 'ring' ? 'check' : b.icoon; // een vinkje past beter in de ring dan nog een cirkel
+
+  const dlg = document.createElement('dialog');
+  dlg.className = `badge-viering bv-thema-${thema}${groot ? ' bv-groot' : ''}${mega ? ' bv-mega' : ''}`;
+  dlg.setAttribute('aria-label', `${soortTekst}: ${b.titel}`);
+  dlg.innerHTML = `
+    ${confetti}${vuurwerk}
+    <div class="bv-kaart donker blauw">
+      ${inKaart}
+      <div class="bv-medaille">
+        ${rond}
+        <span class="bv-glans" aria-hidden="true"></span>
+        <span class="bv-stippen" aria-hidden="true">${stippen}</span>
+        <span class="bv-ico">${ico(icoon)}</span>
+      </div>
+      ${tussen}
+      <span class="label bv-label">${soortTekst}</span>
+      <h2>${esc(b.titel)}</h2>
+      <p>${esc(b.tekst)}</p>
+      <span class="bv-aantal">${aantal} van ${alleBadges.length} badges behaald</span>
+      <button class="knop primair groot" type="button">${badgeWachtrij.length ? 'Volgende' : (badgeNa && badgeNa.tekst) || 'Mooi zo'}</button>
+    </div>`;
+  const sluit = () => {
+    if (dlg.classList.contains('weg')) return;
+    dlg.classList.add('weg');
+    setTimeout(() => dlg.open && dlg.close(), 200);
+  };
+  dlg.querySelector('button').onclick = sluit;
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) sluit(); });
+  dlg.addEventListener('close', () => { dlg.remove(); badgeVolgende(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  tril(mega ? [40, 80, 40, 80, 40, 80, 120, 60, 200, 60, 40] : groot ? [30, 60, 30, 60, 30, 120, 80, 40, 160] : [20, 80, 40]);
 }
 
 // Feestelijk finishscherm als je de wedstrijd afvinkt
@@ -1220,13 +1507,23 @@ document.documentElement.addEventListener('mouseleave', scrubStop);
 /* ---------- Bediening (één centrale klik-afhandeling) ---------- */
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-check],[data-open],[data-menu],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
+  const el = e.target.closest('[data-check],[data-open],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
   if (!el) return;
   const d = el.dataset;
 
   if (d.check) return wisselKlaar(d.check);
   if (d.open) return openDetail(d.open);
   if ('menu' in d) return openMenu();
+  if (d.uitleg === 'eindtijd') return openUitleg();
+  if ('pauze' in d) return pauzeWeek(Number(d.pauze));
+  if ('pauzeweg' in d) return pauzeWeg(Number(d.pauzeweg));
+  if ('wrapped' in d) return openWrapped(Number(d.wrapped));
+  if (d.racekm) {
+    ui.raceKm = d.racekm;
+    const kaart = document.querySelector('.race-kaart');
+    if (kaart) kaart.outerHTML = raceKaart();
+    return;
+  }
   if ('sluit' in d) { const dlg = el.closest('dialog'); if (dlg) dlg.close(); return; }
   if (d.schematab) { ui.schemaTab = d.schematab; return tekenSchemaAnimeer(); }
   if (d.statstab) { ui.statsTab = d.statstab; tekenStats(); return animeerTab(); }
@@ -1292,6 +1589,7 @@ function openMenu() {
   $('garminUrl').value = (staat.garmin && staat.garmin.url) || '';
   $('garminToken').value = (staat.garmin && staat.garmin.token) || '';
   tekenGarmin();
+  tekenHerinnering();
   $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
   $('avatar').textContent = initiaal();
   $('profielNaam').textContent = schema.naam || 'Hardloopschema';
@@ -1443,7 +1741,7 @@ async function garminSync() {
 async function garminAnalyse() {
   if (!garminKlaar() || garminAnalyseBezig || garminBezig) return;
   const g = staat.garmin;
-  const open = Object.values(g.acts || {}).filter((a) => !(g.beste && g.beste[a.id]) && a.afstand >= 1000 && !garminAnalyseMislukt.has(a.id));
+  const open = Object.values(g.acts || {}).filter((a) => !(g.beste && g.beste[a.id] && g.beste[a.id].v >= GARMIN_ANALYSE_VERSIE) && a.afstand >= 1000 && !garminAnalyseMislukt.has(a.id));
   if (!open.length) return;
   g.beste = g.beste || {};
   garminAnalyseBezig = true;
@@ -1516,9 +1814,9 @@ fetch('schema.json')
     start = dagNr(s.start);
     start -= weekdag(start); // altijd op maandag beginnen
     race = dagNr(s.wedstrijd.datum);
-    zetVandaag();
-    naarPagina();
+    zetVandaag();    naarPagina();
     garminAuto();
+    herinneringSync().catch(() => {});
 
     // Als de app openstaat en het wordt een nieuwe dag: bijwerken.
     let laatst = vandaagISO();
