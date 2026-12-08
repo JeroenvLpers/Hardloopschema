@@ -18,7 +18,13 @@ const herinneringOndersteund = () => 'serviceWorker' in navigator && 'PushManage
 const herinneringIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const herinneringAlsApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
-const b64uNaarBytes = (tekst) => Uint8Array.from(atob(tekst.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+// Het adres waaronder de service worker de teksten terugvindt (sw.js gebruikt precies hetzelfde)
+const herinneringSleutel = (reg) => reg.scope + 'herinnering-schema';
+
+// Wat er vandaag in de melding komt te staan, zoals de app het klaarzet
+const herinneringVandaag = () => herinneringPlan()[isoVanNr(vandaag)] || null;
+
+const b64uNaarBytes =(tekst) => Uint8Array.from(atob(tekst.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 // Meldingstekst per trainingsdag, voor trainingen die nog open staan
 function herinneringPlan() {
@@ -35,12 +41,13 @@ async function herinneringSync(forceer = false) {
   const h = staat.herinnering;
   if (!schema || !h || !h.aan || !herinneringOndersteund() || !garminKlaar()) return;
   const plan = herinneringPlan();
+  const reg = await navigator.serviceWorker.ready;
   const cache = await caches.open(HERINNERING_META);
-  await cache.put('schema', new Response(JSON.stringify(plan), { headers: { 'Content-Type': 'application/json' } }));
+  await cache.delete('schema').catch(() => {}); // oude sleutel uit een eerdere versie
+  await cache.put(herinneringSleutel(reg), new Response(JSON.stringify(plan), { headers: { 'Content-Type': 'application/json' } }));
 
   const hash = JSON.stringify([h.tijd, Object.keys(plan)]);
   if (h.hash === hash && !forceer) return;
-  const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) throw new Error('Je telefoon is niet meer aangemeld. Zet de herinnering opnieuw aan.');
   await garminAanvraag(staat.garmin, '/push/abonnement', { methode: 'PUT', body: { abonnement: sub.toJSON(), tijd: h.tijd, dagen: Object.keys(plan) } });
@@ -112,7 +119,8 @@ function herinneringStatusTekst() {
   if (h && h.aan) {
     if (h.fout) return `Aan, maar bijwerken mislukte: ${h.fout}`;
     if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return 'Meldingen staan uit in de instellingen van je telefoon of browser.';
-    return `Aan: op trainingsdagen om ${h.tijd}, als je training nog niet is afgevinkt.`;
+    const vandaagTekst = herinneringVandaag();
+    return `Aan: op trainingsdagen om ${h.tijd}, als je training nog niet is afgevinkt. ${vandaagTekst ? `Vandaag: ${vandaagTekst}.` : 'Vandaag staat er geen open training.'}`;
   }
   return 'Een melding op trainingsdagen, met de training van vandaag.';
 }
@@ -168,7 +176,8 @@ document.getElementById('herinneringTest').addEventListener('click', async (e) =
   try {
     await herinneringSync(true);
     await garminAanvraag(staat.garmin, '/push/test', { methode: 'POST' });
-    herinneringMelding('Testmelding verstuurd. Hij zou binnen een paar seconden moeten verschijnen.');
+    const vandaagTekst = herinneringVandaag();
+    herinneringMelding(`Testmelding verstuurd. ${vandaagTekst ? `Daarin staat: ${vandaagTekst}.` : 'Vandaag staat er geen open training, dus je krijgt de eerstvolgende te zien.'}`);
   } catch (fout) {
     herinneringMelding(fout.message || 'Versturen mislukte.');
   } finally {

@@ -2,12 +2,12 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v10';
+const CACHE = 'hardloopschema-v11';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'app.js', 'schema.json', 'manifest.json',
-  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'wrapped.js', 'herinnering.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'wrapped.js', 'herinnering.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'badge-96.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -33,16 +33,34 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
  * Een melding tonen is verplicht bij elke push (anders blokkeert de telefoon dit), ook als er geen tekst is.
  */
 const vandaagNL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// De app en deze service worker gebruiken exact hetzelfde adres in META (gebaseerd op de scope, dus altijd gelijk)
+const PLAN_SLEUTEL = () => self.registration.scope + 'herinnering-schema';
+const datumTekst = (iso) => new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
 
 self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let titel = 'Training vandaag';
   let tekst = 'Open de app om je schema te bekijken.';
   try {
-    const antwoord = await (await caches.open(META)).match('schema');
-    const plan = antwoord ? await antwoord.json() : {};
-    if (plan[vandaagNL()]) tekst = plan[vandaagNL()];
+    const antwoord = await (await caches.open(META)).match(PLAN_SLEUTEL());
+    const plan = antwoord ? await antwoord.json() : null;
+    if (plan) {
+      const vandaag = vandaagNL();
+      const volgende = Object.keys(plan).filter((d) => d > vandaag).sort()[0];
+      if (plan[vandaag]) {
+        tekst = plan[vandaag];
+      } else if (volgende) { // vandaag niets open (geen trainingsdag, of al afgevinkt)
+        titel = 'Vandaag geen training open';
+        tekst = `Volgende: ${datumTekst(volgende)} · ${plan[volgende]}`;
+      } else {
+        titel = 'Vandaag geen training open';
+        tekst = 'Er staat niets meer open in je schema.';
+      }
+    }
   } catch (fout) { /* generieke tekst */ }
-  await self.registration.showNotification('Training vandaag', {
-    body: tekst, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'training', data: { url: './#home' },
+  // 'icon' is de grote afbeelding; 'badge' is het kleine icoon in de statusbalk. Dat moet wit op transparant zijn,
+  // anders maakt Android er een vierkantje van.
+  await self.registration.showNotification(titel, {
+    body: tekst, icon: 'icon-192.png', badge: 'badge-96.png', tag: 'training', data: { url: './#home' },
   });
 })()));
 
