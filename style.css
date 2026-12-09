@@ -1022,7 +1022,8 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
   border-radius: 22px 22px 0 0;
 }
 
-.detail-held { position: relative; padding: 4px 20px 20px; overflow: hidden; border-radius: 22px 22px 0 0; }
+/* Het donkere bovenblok blijft staan terwijl de rest scrolt, dus het kruisje blijft bereikbaar */
+.detail-held { position: sticky; top: 0; z-index: 3; padding: 4px 20px 20px; overflow: hidden; border-radius: 22px 22px 0 0; }
 .detail-held .kunst { left: 22%; }
 .detail-held > :not(.kunst) { position: relative; }
 .dh-balk { display: flex; justify-content: center; align-items: center; height: 44px; margin-bottom: 4px; }
@@ -1130,6 +1131,9 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
 }
 .veld::placeholder { color: var(--tekst-3); }
 .veld:focus { outline: 2px solid var(--blauw-2); outline-offset: 0; border-color: transparent; }
+.veld[aria-invalid] { border-color: #D93A3A; }
+.veld[aria-invalid]:focus { outline-color: #D93A3A; }
+.tempo-regel .tijd-fout { color: #D93A3A; }
 
 .tempo-regel { margin-top: -4px; font-size: 14px; color: var(--tekst-2); }
 .tempo-regel:empty { display: none; }
@@ -1203,6 +1207,17 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
 }
 .toast.weg { opacity: 0; transform: translate(-50%, 10px); }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px); } }
+/* Staat het trainingsvenster open, dan komt de melding bovenaan: onderaan lag hij over de knop en de invulvelden */
+.toast.boven {
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 6px);
+  bottom: auto;
+  padding: 8px 14px;
+  pointer-events: none;
+  animation-name: toastInBoven;
+}
+.toast.boven.weg { transform: translate(-50%, -10px); }
+@keyframes toastInBoven { from { opacity: 0; transform: translate(-50%, -16px); } }
 .toast-ico {
   position: relative;
   flex: none;

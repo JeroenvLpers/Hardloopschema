@@ -82,9 +82,22 @@ function naarSec(tijd) {
   const d = String(tijd).trim().split(':').map(Number);
   if (d.some(isNaN)) return 0;
   if (d.length === 1) return d[0] * 60;
-  if (d.length === 2) return d[0] * 60 + d[1];
-  if (d.length === 3) return d[0] * 3600 + d[1] * 60 + d[2];
+  // Minuten (bij u:mm:ss) en seconden gaan maar tot 59; anders is het geen tijd en tellen we hem niet mee
+  if (d.length === 2) return d[1] < 60 ? d[0] * 60 + d[1] : 0;
+  if (d.length === 3) return d[1] < 60 && d[2] < 60 ? d[0] * 3600 + d[1] * 60 + d[2] : 0;
   return 0;
+}
+
+// Ingevuld, maar geen geldige tijd (bijv. 6:89:70)
+const tijdOngeldig = (tijd) => !!tijd && !naarSec(tijd);
+
+// Tijdveld: de cijfers schuiven van rechts op, zoals bij een stopwatch. '31020' -> '03:10:20', '3020' -> '00:30:20'.
+// Alleen cijfers tellen mee (dus ook plakken van '1:02:05' werkt); meer dan 6 cijfers: de oudste vallen af.
+function tijdMasker(tekst) {
+  const c = String(tekst).replace(/\D/g, '').slice(-6);
+  if (!c || /^0+$/.test(c)) return '';
+  const p = c.padStart(6, '0');
+  return `${p.slice(0, 2)}:${p.slice(2, 4)}:${p.slice(4)}`;
 }
 
 // seconden per km -> '6:02'
@@ -1062,6 +1075,14 @@ function openDetail(id) {
   tekenDetail();
   if (!detail.open) detail.showModal();
   detail.querySelector('.sheet-binnen').scrollTop = 0;
+  ruimteBovenaan();
+}
+
+// Het donkere bovenblok blijft staan; zorg dat een aangetikt invulveld er niet achter terechtkomt
+function ruimteBovenaan() {
+  const blad = detail.querySelector('.sheet-binnen');
+  const blok = blad.querySelector('.detail-held');
+  if (blok) blad.style.scrollPaddingTop = blok.offsetHeight + 8 + 'px';
 }
 
 function tekenDetail() {
@@ -1105,7 +1126,7 @@ function tekenDetail() {
       <h3 class="sectietitel">Jouw loop</h3>
       <div class="velden">
         <label>Gelopen km<input class="veld" data-veld="km" inputmode="decimal" placeholder="${getal(t.km)}" value="${esc(g.km || '')}"></label>
-        <label>Tijd<input class="veld" data-veld="tijd" inputmode="numeric" placeholder="u:mm:ss" value="${esc(g.tijd || '')}"></label>
+        <label>Tijd<input class="veld" data-veld="tijd" inputmode="numeric" placeholder="uu:mm:ss" value="${esc(g.tijd || '')}"${tijdOngeldig(g.tijd) ? ' aria-invalid="true"' : ''}></label>
       </div>
       <p class="tempo-regel">${tempoRegel(g)}</p>
       ${garminBlok(x, g)}
@@ -1117,7 +1138,9 @@ function tekenDetail() {
     </div>`;
 }
 
-const tempoRegel = (g) => (tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
+const tempoRegel = (g) => (tijdOngeldig(g.tijd)
+  ? '<span class="tijd-fout">Dit is geen geldige tijd: minuten en seconden gaan tot 59.</span>'
+  : tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
 
 // Details van de gekoppelde Garmin-loop: snelste stukken en, bij een interval, de onderdelen
 function garminBlok(x, g) {
@@ -1223,9 +1246,14 @@ window.addEventListener('hashchange', naarPagina);
 function wisselKlaar(id) {
   const x = vind(id);
   if (!x) return;
-  const badgesVoor = new Set(behaaldeBadges());
+  // Badges tellen al mee zodra je km invult, maar de viering komt pas bij het afvinken. Daarom
+  // onthouden we welke badges al gevierd zijn (en niet welke er vlak voor dit vinkje waren).
+  // Bij oudere opslag (wel vinkjes, nog geen lijst) nemen we de badges van vlak ervoor, zodat er geen vloed aan vieringen komt.
+  const gevierd = new Set(staat.gevierd || (Object.keys(staat.klaar).length ? behaaldeBadges() : []));
   if (staat.klaar[id]) delete staat.klaar[id];
   else staat.klaar[id] = true;
+  const behaald = badges().filter((b) => b.behaald);
+  staat.gevierd = behaald.map((b) => b.id);
   bewaar();
   teken();
   if (!staat.klaar[id]) return;
@@ -1233,11 +1261,11 @@ function wisselKlaar(id) {
   document.querySelectorAll(`[data-check="${id}"]`).forEach((el) => el.classList.add('pop'));
   if (x.t.soort === 'wedstrijd') {
     // Eerst de finish-badge (de grootste viering), daarna het finishscherm met je tijd
-    const nieuw = badges().filter((b) => b.behaald && !badgesVoor.has(b.id)).sort((a, b) => (a.id === 'race') - (b.id === 'race'));
+    const nieuw = behaald.filter((b) => !gevierd.has(b.id)).sort((a, b) => (a.id === 'race') - (b.id === 'race'));
     setTimeout(() => badgeViering(nieuw, finish, 'Naar je finish'), 650);
     return;
   }
-  const nieuweBadges = badges().filter((b) => b.behaald && !badgesVoor.has(b.id));
+  const nieuweBadges = behaald.filter((b) => !gevierd.has(b.id));
   if (nieuweBadges.length) {
     // Eerst het vinkje zien poppen, dan de viering
     setTimeout(() => badgeViering(nieuweBadges), 650);
@@ -1254,7 +1282,7 @@ function wisselKlaar(id) {
 function toast(titel, tekst) {
   document.querySelectorAll('.toast').forEach((el) => el.remove());
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = detail.open ? 'toast boven' : 'toast';
   el.setAttribute('role', 'status');
   const deeltjes = Array.from({ length: 10 }, (_, i) => `<i style="--h:${i * 36}deg"></i>`).join('');
   el.innerHTML = `<span class="toast-ico">${ico('check')}<span class="burst">${deeltjes}</span></span>
@@ -1419,7 +1447,7 @@ function finish() {
       <div class="medaille">${ico('medal')}</div>
       <span class="label">${esc(w.naam)} · ${esc(w.afstand)}</span>
       <h2>Gefinisht.</h2>
-      ${g.tijd ? `<p class="finish-tijd">${esc(g.tijd)}${tempo(g) ? ` · ${tempo(g)}` : ''}</p>` : ''}
+      ${g.tijd && !tijdOngeldig(g.tijd) ? `<p class="finish-tijd">${esc(g.tijd)}${tempo(g) ? ` · ${tempo(g)}` : ''}</p>` : ''}
       <div class="finish-cijfers">
         <div><strong>${gedaan}<small>/${lijst.length}</small></strong><span>trainingen</span></div>
         <div><strong>${getal(totaalKm, 0)}<small> km</small></strong><span>gelopen</span></div>
@@ -1549,18 +1577,79 @@ for (const dlg of document.querySelectorAll('dialog')) {
 }
 detail.addEventListener('close', () => { ui.detail = null; });
 
+/*
+ * Naar beneden vegen sluit het venster. Je kunt beginnen op het donkere bovenblok, of ergens anders
+ * als de inhoud bovenaan staat (anders wil je gewoon scrollen). Los je op tijd los, dan sluit het.
+ */
+function veegOmTeSluiten(dlg) {
+  const blad = dlg.querySelector('.sheet-binnen');
+  let v = null; // { y, t, dy, actief }
+  const dichtDrempel = 110; // px
+  const snelheidDrempel = 0.5; // px/ms
+
+  dlg.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { v = null; return; }
+    const opBlok = !!e.target.closest('.detail-held');
+    if (!opBlok && blad.scrollTop > 0) { v = null; return; }
+    v = { y: e.touches[0].clientY, t: e.timeStamp, dy: 0, actief: false };
+    blad.style.transition = 'none';
+  }, { passive: true });
+
+  dlg.addEventListener('touchmove', (e) => {
+    if (!v) return;
+    const dy = e.touches[0].clientY - v.y;
+    if (!v.actief) {
+      if (dy < 8) { if (dy < -8) v = null; return; } // omhoog: gewoon scrollen
+      v.actief = true;
+    }
+    v.dy = Math.max(0, dy);
+    blad.style.transform = `translateY(${v.dy}px)`;
+    if (e.cancelable) e.preventDefault(); // niet tegelijk scrollen of de pagina verversen
+  }, { passive: false });
+
+  const los = (e) => {
+    if (!v) return;
+    const { dy, actief } = v;
+    const snelheid = dy / Math.max(1, e.timeStamp - v.t);
+    v = null;
+    blad.style.transition = 'transform .22s cubic-bezier(.2, .8, .2, 1)';
+    if (!actief) { blad.style.transform = ''; return; }
+    if (e.type !== 'touchcancel' && (dy > dichtDrempel || snelheid > snelheidDrempel)) {
+      blad.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        dlg.close();
+        blad.style.transition = '';
+        blad.style.transform = '';
+      }, 200);
+    } else {
+      blad.style.transform = '';
+      setTimeout(() => { blad.style.transition = ''; }, 240);
+    }
+  };
+  dlg.addEventListener('touchend', los);
+  dlg.addEventListener('touchcancel', los);
+}
+veegOmTeSluiten(detail);
+veegOmTeSluiten($('uitleg'));
+
 // Gelopen km / tijd: direct bewaren tijdens het typen
 detail.addEventListener('input', (e) => {
   const veld = e.target.dataset.veld;
   if (!veld || !ui.detail) return;
   const id = ui.detail;
-  const g = { ...staat.gelopen[id], [veld]: e.target.value.trim() };
+  let waarde = e.target.value.trim();
+  if (veld === 'tijd') {
+    waarde = tijdMasker(waarde);
+    e.target.value = waarde;
+  }
+  const g = { ...staat.gelopen[id], [veld]: waarde };
   delete g.bron; // zelf aangepast: jouw cijfers gaan voor die van Garmin
   if (!g.km && !g.tijd) delete staat.gelopen[id];
   else staat.gelopen[id] = g;
   bewaar();
   // Alleen de tempo-regel bijwerken (dan blijft je cursor staan) en de pagina erachter
   detail.querySelector('.tempo-regel').innerHTML = tempoRegel(g);
+  if (veld === 'tijd') e.target.toggleAttribute('aria-invalid', tijdOngeldig(g.tijd));
   const blok = detail.querySelector('.garmin-blok');
   if (blok) blok.outerHTML = garminBlok(vind(id), g);
   tekenPagina();
@@ -1656,6 +1745,7 @@ $('resetBtn').onclick = () => {
   if (!confirm('Alle vinkjes en ingevulde km/tijden wissen?\nDit kun je niet ongedaan maken.')) return;
   staat.klaar = {};
   staat.gelopen = {};
+  delete staat.gevierd;
   if (staat.garmin) { staat.garmin.acts = {}; staat.garmin.koppel = {}; } // koppeling zelf blijft
   bewaar();
   menu.close();
