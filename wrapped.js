@@ -174,6 +174,10 @@ function badges() {
   ].map((x) => ({ ...x, behaald: x.waarde >= x.doel }));
 }
 
+// Volgorde van minst naar meest bijzonder: bij meerdere nieuwe badges tegelijk komt de kleinste eerst en de grootste prestatie als laatste
+const BADGE_RANG = ['eerste', 'week1', 'reeks5', 'km25', 'lang10', 'snel', 'lang15', 'km50', 'lang20', 'half', 'km100', 'reeks15', 'week5', 'km200', 'km300', 'race'];
+const badgeRang = (b) => { const i = BADGE_RANG.indexOf(b.id); return i < 0 ? BADGE_RANG.length : i; };
+
 const behaaldeBadges = () => badges().filter((x) => x.behaald).map((x) => x.id);
 
 function badgeKaart() {

@@ -1301,7 +1301,7 @@ const badgeWachtrij = [];
 let badgeNa = null; // wat er gebeurt als alle badges bekeken zijn, bijvoorbeeld het finishscherm
 
 function badgeViering(lijst, daarna, knopTekst) {
-  badgeWachtrij.push(...lijst);
+  badgeWachtrij.push(...[...lijst].sort((a, b) => badgeRang(a) - badgeRang(b)));
   if (daarna) badgeNa = { actie: daarna, tekst: knopTekst };
   if (!document.querySelector('.badge-viering')) badgeVolgende();
 }
