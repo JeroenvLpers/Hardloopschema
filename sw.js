@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v12';
+const CACHE = 'hardloopschema-v14';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -100,6 +100,8 @@ self.addEventListener('fetch', (e) => {
     try {
       const antwoord = await metLimiet(fetch(e.request), 4000);
       if (antwoord.ok) cache.put(e.request, antwoord.clone());
+      // Storing of te druk bij de server: de bewaarde versie is beter dan een foutpagina
+      if (antwoord.status >= 500 || antwoord.status === 429) return (await cache.match(e.request, { ignoreSearch: true })) || antwoord;
       return antwoord;
     } catch (fout) {
       const bewaard = await cache.match(e.request, { ignoreSearch: true });

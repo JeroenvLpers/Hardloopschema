@@ -46,7 +46,7 @@ async function herinneringSync(forceer = false) {
   await cache.delete('schema').catch(() => {}); // oude sleutel uit een eerdere versie
   await cache.put(herinneringSleutel(reg), new Response(JSON.stringify(plan), { headers: { 'Content-Type': 'application/json' } }));
 
-  const hash = JSON.stringify([h.tijd, Object.keys(plan)]);
+  const hash = JSON.stringify([staat.garmin.url, h.tijd, Object.keys(plan)]);
   if (h.hash === hash && !forceer) return;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) throw new Error('Je telefoon is niet meer aangemeld. Zet de herinnering opnieuw aan.');
@@ -99,6 +99,7 @@ async function herinneringAanzetten() {
 
 async function herinneringUitzetten() {
   const tijd = (staat.herinnering && staat.herinnering.tijd) || HERINNERING_STANDAARD;
+  const worker = garminKlaar() ? staat.garmin : null; // nu vastleggen: bij ontkoppelen is hij straks weg
   staat.herinnering = { aan: false, tijd };
   bewaar();
   try {
@@ -106,7 +107,7 @@ async function herinneringUitzetten() {
     const sub = await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
   } catch (e) { /* niets om af te melden */ }
-  if (garminKlaar()) await garminAanvraag(staat.garmin, '/push/abonnement', { methode: 'DELETE' }).catch(() => {});
+  if (worker) await garminAanvraag(worker,'/push/abonnement', { methode: 'DELETE' }).catch(() => {});
 }
 
 /* ---------- Instellingen in het menu ---------- */

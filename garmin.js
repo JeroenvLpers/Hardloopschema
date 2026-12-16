@@ -19,7 +19,7 @@ const GARMIN_SPLITS = {
   INTERVAL_COOLDOWN: 'Uitlopen',
 };
 
-const garminIsLoop = (a) => /running/.test(a.type || '') && a.afstand > 0 && a.duur > 0;
+const garminIsLoop = (a) => !!a && typeof a.start === 'string' && /running/.test(a.type || '') && a.afstand > 0 && a.duur > 0;
 
 // Dag (dagnummer) waarop de activiteit begon, in lokale tijd van je horloge
 const garminDag = (a) => dagNr(a.start.slice(0, 10));
@@ -66,9 +66,12 @@ function garminKoppel(activiteiten, trainingen) {
     if (!huidig || a.afstand > huidig.afstand) perDag.set(d, a);
   }
   const uit = {};
-  for (const x of trainingen) {
-    const a = perDag.get(x.datum);
-    if (a) uit[x.id] = a;
+  // Elke loop telt maar één keer: staan er twee trainingen op een dag, dan krijgt die met de passendste afstand hem
+  for (const [dag, a] of perDag) {
+    const opDag = trainingen.filter((x) => x.datum === dag);
+    if (!opDag.length) continue;
+    const verschil = (x) => Math.abs(x.t.km - a.afstand / 1000);
+    uit[opDag.reduce((beste, x) => (verschil(x) < verschil(beste) ? x : beste)).id] = a;
   }
   return uit;
 }
@@ -76,7 +79,10 @@ function garminKoppel(activiteiten, trainingen) {
 // Vraagt de Worker iets en geeft het gelukte antwoord terug. Gooit een Error met een Nederlandse tekst.
 async function garminAanvraag(instelling, pad, opties = {}) {
   const basis = String(instelling.url || '').trim().replace(/\/+$/, '');
-  if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(basis)) {
+  let adres = null;
+  try { adres = new URL(basis); } catch (e) { /* geen geldig adres */ }
+  const lokaal = adres && adres.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(adres.hostname);
+  if (!adres || adres.username || adres.password || !(adres.protocol === 'https:' || lokaal)) {
     throw new Error('Het adres van de Worker moet met https:// beginnen.');
   }
   const ctl = new AbortController();
@@ -91,10 +97,10 @@ async function garminAanvraag(instelling, pad, opties = {}) {
       cache: 'no-store',
     });
   } catch (e) {
-    throw new Error(e.name === 'AbortError' ? 'De Worker reageert te langzaam.' : 'Geen verbinding met de Worker.');
-  } finally {
     clearTimeout(timer);
+    throw new Error(e.name === 'AbortError' ? 'De Worker reageert te langzaam.' : 'Geen verbinding met de Worker.');
   }
+  // Na een gelukt antwoord blijft de tijdslimiet lopen: zo wordt ook een inhoud die blijft hangen afgebroken
   if (r.status === 401) throw new Error('Het wachtwoord van de Worker klopt niet.');
   if (!r.ok) {
     let data = null;
@@ -124,9 +130,11 @@ const GARMIN_ANALYSE_VERSIE = 2;
 
 async function garminAnalyseer(instelling, a) {
   const r = await garminAanvraag(instelling, `/bestand?id=${encodeURIComponent(a.id)}`);
-  let punten;
+  let bytes, punten;
+  // Een afgebroken download is een verbindingsfout, geen onleesbaar bestand
+  try { bytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { throw new Error('De verbinding met de Worker brak af.'); }
   try {
-    punten = fitPunten(await zipFit(new Uint8Array(await r.arrayBuffer())));
+    punten = fitPunten(await zipFit(bytes));
   } catch (e) {
     const fout = new Error(`Het bestand van Garmin is niet te lezen (${e.message})`);
     fout.bestand = true; // alleen deze loop is mislukt, de verbinding zelf werkt

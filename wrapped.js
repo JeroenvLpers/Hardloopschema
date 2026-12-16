@@ -142,7 +142,7 @@ function badges() {
   const cumDatum = {};
   for (const x of gelopen) {
     const voor = cum;
-    cum += loopKm(x);
+    cum = Math.round((cum + loopKm(x)) * 1000) / 1000; // anders telt 10,2 + 21,9 + 17,9 net geen 50
     for (const t of [25, 50, 100, 200, 300]) if (voor < t && cum >= t) cumDatum[t] = x.datum;
   }
   const langste = Math.max(0, ...gelopen.map(loopKm));
