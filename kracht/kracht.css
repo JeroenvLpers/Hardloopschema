@@ -155,3 +155,7 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
   background: linear-gradient(145deg, #FBE08A, #E0A21B); color: #5A3B00; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none;
 }
 .k-medaille .ico { width: 14px; height: 14px; }
+
+/* Terug naar het dashboard tijdens een training */
+.k-terug { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px 0 6px; border: 0; background: none; color: var(--accent); font-size: 15px; font-weight: 600; }
+.k-terug .ico { width: 22px; height: 22px; }

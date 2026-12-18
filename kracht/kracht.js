@@ -20,6 +20,7 @@ const krachtUi = {
   sheet: null,          // wat het onderste venster toont, bijv. { soort: 'kies', ... }
   statOef: null,        // oefening in de voortgangsgrafiek
   statMaat: 'e1rm',     // e1rm | gewicht | volume
+  verborgen: false,     // true: je bent tijdens een training terug naar het dashboard gegaan
   rust: null,           // lopende rusttimer: { eind (ms), totaal (sec) }
 };
 
@@ -104,6 +105,13 @@ function nieuweSet(oefId, nr, vorige = vorigeSets(oefId)) {
   return { t: 'n', kg: v && soortVan(oefId) === 'kg' ? v.kg || 0 : 0, reps: v ? v.reps || 0 : 0, klaar: false };
 }
 
+// Er loopt al een training: terug naar die training in plaats van een nieuwe te starten
+function hervat() {
+  krachtUi.verborgen = false;
+  toast('Er loopt al een training', 'Rond hem af of gooi hem weg om een nieuwe te starten.', true);
+  tekenKracht();
+}
+
 function startTraining(routine = null) {
   const k = kr();
   if (k.actief) return;
@@ -119,6 +127,7 @@ function startTraining(routine = null) {
     }),
   };
   krachtUi.tab = 'training';
+  krachtUi.verborgen = false;
   bewaar();
   tekenKracht();
   if (!k.actief.oef.length) openKiezer('training');
@@ -255,7 +264,7 @@ function tekenKracht() {
   const dezeWeek = k.trainingen.filter((w) => w.start >= weekStart(nu)).length;
   const sub = a ? 'Training bezig' : k.trainingen.length ? `${dezeWeek} training${dezeWeek === 1 ? '' : 'en'} deze week` : 'Houd je krachttraining bij';
   const tabs = segment('krachttab', [['training', 'Training'], ['oefeningen', 'Oefeningen'], ['historie', 'Historie'], ['voortgang', 'Voortgang']], krachtUi.tab);
-  const banner = a && krachtUi.tab !== 'training'
+  const banner = a && (krachtUi.tab !== 'training' || krachtUi.verborgen)
     ? `<button type="button" class="k-banner" data-k="tab" data-a="training">${ico('dumbbell')}<span><strong>${esc(a.naam)}</strong> is bezig · <span data-ktijd>${klok((nu - a.start) / 1000)}</span></span>${ico('arrowRight')}</button>` : '';
   const inhoud = { training: tabTraining, oefeningen: tabOefeningen, historie: tabHistorie, voortgang: tabVoortgang }[krachtUi.tab]();
   $('view-kracht').innerHTML = `${paginaKop('Kracht', sub)}<div class="k-tabs">${tabs}</div>${banner}<div class="k-inhoud">${inhoud}</div>`;
@@ -265,7 +274,7 @@ function tekenKracht() {
 
 function tabTraining() {
   const k = kr();
-  if (k.actief) return loggerHtml(k.actief);
+  if (k.actief && !krachtUi.verborgen) return loggerHtml(k.actief);
   const laatste = k.trainingen[k.trainingen.length - 1];
   const routines = k.routines.map((r) => {
     const namen = r.oef.map((o) => vindOef(o.id).naam);
@@ -295,7 +304,8 @@ function totalenAkt(a) {
 function loggerHtml(a) {
   const t = totalenAkt(a);
   const rust = [0, 30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}"${kr().rust === s ? ' selected' : ''}>${s ? klok(s) : 'Uit'}</option>`).join('');
-  return `<section class="kaart k-kop">
+  return `<button type="button" class="k-terug" data-k="terug" aria-label="Terug naar het dashboard. De training blijft bezig.">${ico('chevronLeft')}Dashboard</button>
+    <section class="kaart k-kop">
       <input class="veld k-naam" data-kveld="naam" value="${esc(a.naam)}" aria-label="Naam van de training" maxlength="60">
       <div class="k-meta">
         <span><span class="label">Duur</span><strong data-ktijd>${klok((Date.now() - a.start) / 1000)}</strong></span>
@@ -705,9 +715,10 @@ function sheetKlaar(s) {
 /* ---------- Bediening: kliks ---------- */
 
 const ACTIES = {
-  tab: (a) => { krachtUi.tab = a; tekenKracht(); window.scrollTo(0, 0); },
-  'start-leeg': () => startTraining(),
-  'start-routine': (a) => { const r = kr().routines.find((x) => x.id === a); if (r) startTraining(r); },
+  terug: () => { krachtUi.verborgen = true; tekenKracht(); window.scrollTo(0, 0); },
+  tab: (a) => { if (a === 'training') krachtUi.verborgen = false; krachtUi.tab = a; tekenKracht(); window.scrollTo(0, 0); },
+  'start-leeg': () => (kr().actief ? hervat() : startTraining()),
+  'start-routine': (a) => { const r = kr().routines.find((x) => x.id === a); if (r) (kr().actief ? hervat() : startTraining(r)); },
   afronden, weggooien,
   'kies-training': () => openKiezer('training'),
   'oef-weg': (a) => {
