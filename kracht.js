@@ -9,12 +9,13 @@
  *   actief       de training die nu bezig is (blijft staan als je de app sluit)
  *   gewicht      lichaamsgewicht per dag
  *   rust         standaard rusttijd in seconden (0 = geen timer)
- * Deze module gebruikt de hulpjes uit basis.js ($, esc, ico, getal, staat, bewaar, toast, paginaKop, segment),
- * maar alleen op het moment dat er iets gebeurt, dus de laadvolgorde van de scripts blijft zoals die was.
+ * Deze module gebruikt de globale hulpjes van app.js ($, esc, ico, getal, staat, bewaar, toast, paginaKop, segment, ...),
+ * maar alleen op het moment dat er iets gebeurt. De luisteraars worden pas door krachtInit() gezet (aangeroepen onderaan app.js),
+ * zodat de laadvolgorde van de scripts blijft zoals die was: dit bestand laadt vóór app.js en doet zelf niets.
  */
 
 const krachtUi = {
-  tab: 'training',      // training | oefeningen | historie | voortgang
+  tab: 'training',      // training | oefeningen | historie | voortgang (komt uit het adres, zie KRACHT_HASH)
   zoek: '',             // zoekopdracht in de oefeningenlijst
   groep: '',            // gekozen spiergroep ('' = alle)
   sheet: null,          // wat het onderste venster toont, bijv. { soort: 'kies', ... }
@@ -23,6 +24,10 @@ const krachtUi = {
   verborgen: false,     // true: je bent tijdens een training terug naar het dashboard gegaan
   rust: null,           // lopende rusttimer: { eind (ms), totaal (sec) }
 };
+
+// Elk tabblad heeft een eigen adres, zodat de terugknop werkt. In app.js horen ze allemaal bij de pagina 'kracht'.
+const KRACHT_HASH = { training: '#kracht', oefeningen: '#kracht-oefeningen', historie: '#kracht-historie', voortgang: '#kracht-voortgang' };
+const krachtTabVanHash = () => Object.keys(KRACHT_HASH).find((t) => KRACHT_HASH[t] === location.hash) || 'training';
 
 const MATERIALEN = ['Stang', 'Dumbbell', 'Machine', 'Kabel', 'Kettlebell', 'Lichaamsgewicht', 'Overig'];
 const nieuwId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -79,7 +84,7 @@ const datumLang = (ms) => new Intl.DateTimeFormat('nl-NL', { weekday: 'long', da
 const maandNaam = (ms) => new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric' }).format(ms);
 
 // 3725 -> '1:02:05', 95 -> '1:35'
-function klok(sec) {
+function krachtKlok(sec) {
   sec = Math.max(0, Math.round(sec));
   const u = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   const dd = (n) => String(n).padStart(2, '0');
@@ -126,10 +131,10 @@ function startTraining(routine = null) {
       }) };
     }),
   };
-  krachtUi.tab = 'training';
   krachtUi.verborgen = false;
   bewaar();
-  tekenKracht();
+  if (location.hash !== KRACHT_HASH.training) location.hash = KRACHT_HASH.training;
+  else tekenKracht();
   if (!k.actief.oef.length) openKiezer('training');
 }
 
@@ -169,7 +174,7 @@ function rondAf() {
     id: a.id, naam: a.naam.trim() || 'Krachttraining', start: a.start, eind: Date.now(), notitie: a.notitie, routineId: a.routineId,
     oef: a.oef.map((o) => ({ ...o, sets: o.sets.filter((s) => s.klaar) })).filter((o) => o.sets.length),
   };
-  w.prs = nieuweRecords(w, k.trainingen, vindOef);
+  w.prs = krachtNieuweRecords(w, k.trainingen, vindOef);
   k.trainingen.push(w);
   k.trainingen.sort((x, y) => x.start - y.start);
   // Training gestart vanuit een routine: de routine onthoudt voortaan de gewichten en herhalingen van nu
@@ -186,7 +191,6 @@ function rondAf() {
   k.actief = null;
   krachtUi.rust = null;
   bewaar();
-  krachtUi.tab = 'training';
   krachtUi.sheet = { soort: 'klaar', id: w.id, routineNaam: routine ? routine.naam : null };
   tekenKracht();
   toonSheet();
@@ -224,7 +228,7 @@ function rustHtml() {
     <div class="k-rust-balk"><span style="width:${((over / r.totaal) * 100).toFixed(1)}%"></span></div>
     <div class="k-rust-rij">
       <span class="label">${ico('timer')}Rust</span>
-      <strong id="kRustTijd">${klok(over)}</strong>
+      <strong id="kRustTijd">${krachtKlok(over)}</strong>
       <button type="button" class="k-mini" data-k="rust-min" aria-label="15 seconden korter">−15</button>
       <button type="button" class="k-mini" data-k="rust-plus" aria-label="15 seconden langer">+15</button>
       <button type="button" class="k-mini" data-k="rust-weg">Overslaan</button>
@@ -233,7 +237,7 @@ function rustHtml() {
 }
 const vulRust = () => { const h = $('kRustHost'); if (h) h.innerHTML = rustHtml(); };
 
-// Elke seconde: klok van de training en de rusttimer bijwerken (zonder het scherm opnieuw te tekenen)
+// Elke seconde: krachtKlok van de training en de rusttimer bijwerken (zonder het scherm opnieuw te tekenen)
 function krachtTik() {
   const k = staat && staat.kracht && kr();
   if (!k) return;
@@ -246,18 +250,19 @@ function krachtTik() {
   }
   const a = k.actief;
   if (!a) return;
-  const t = klok((Date.now() - a.start) / 1000);
+  const t = krachtKlok((Date.now() - a.start) / 1000);
   document.querySelectorAll('[data-ktijd]').forEach((el) => { el.textContent = t; });
   if (r && krachtUi.rust) {
     const over = Math.max(0, Math.ceil((r.eind - Date.now()) / 1000));
     const tijd = $('kRustTijd');
-    if (tijd) { tijd.textContent = klok(over); tijd.closest('.k-rust').querySelector('.k-rust-balk span').style.width = ((over / r.totaal) * 100).toFixed(1) + '%'; }
+    if (tijd) { tijd.textContent = krachtKlok(over); tijd.closest('.k-rust').querySelector('.k-rust-balk span').style.width = ((over / r.totaal) * 100).toFixed(1) + '%'; }
   }
 }
 
 /* ---------- Scherm: tabbladen ---------- */
 
 function tekenKracht() {
+  krachtUi.tab = krachtTabVanHash();
   const k = kr();
   const a = k.actief;
   const nu = Date.now();
@@ -265,7 +270,7 @@ function tekenKracht() {
   const sub = a ? 'Training bezig' : k.trainingen.length ? `${dezeWeek} training${dezeWeek === 1 ? '' : 'en'} deze week` : 'Houd je krachttraining bij';
   document.querySelectorAll('.nav [data-krachttab]').forEach((n) => { if (n.dataset.krachttab === krachtUi.tab) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   const banner = a && (krachtUi.tab !== 'training' || krachtUi.verborgen)
-    ? `<button type="button" class="k-banner" data-k="tab" data-a="training">${ico('dumbbell')}<span><strong>${esc(a.naam)}</strong> is bezig · <span data-ktijd>${klok((nu - a.start) / 1000)}</span></span>${ico('arrowRight')}</button>` : '';
+    ? `<button type="button" class="k-banner" data-k="tab" data-a="training">${ico('dumbbell')}<span><strong>${esc(a.naam)}</strong> is bezig · <span data-ktijd>${krachtKlok((nu - a.start) / 1000)}</span></span>${ico('arrowRight')}</button>` : '';
   const inhoud = { training: tabTraining, oefeningen: tabOefeningen, historie: tabHistorie, voortgang: tabVoortgang }[krachtUi.tab]();
   $('view-kracht').innerHTML = `${paginaKop('Kracht', sub)}${banner}<div class="k-inhoud">${inhoud}</div>`;
 }
@@ -303,13 +308,13 @@ function totalenAkt(a) {
 
 function loggerHtml(a) {
   const t = totalenAkt(a);
-  const rust = [0, 30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}"${kr().rust === s ? ' selected' : ''}>${s ? klok(s) : 'Uit'}</option>`).join('');
+  const rust = [0, 30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}"${kr().rust === s ? ' selected' : ''}>${s ? krachtKlok(s) : 'Uit'}</option>`).join('');
   return `<button type="button" class="k-terug" data-k="terug" aria-label="Terug naar het dashboard. De training blijft bezig.">${ico('chevronLeft')}Dashboard</button>
     <section class="stats-held donker k-hero" aria-label="Je training">
       <div class="sh-boven">
         <span class="label">${ico('dumbbell')}Training bezig</span>
         <input class="veld k-naam" data-kveld="naam" value="${esc(a.naam)}" aria-label="Naam van de training" maxlength="60">
-        <p class="sh-getal" data-ktijd>${klok((Date.now() - a.start) / 1000)}</p>
+        <p class="sh-getal" data-ktijd>${krachtKlok((Date.now() - a.start) / 1000)}</p>
         <p class="sh-plan">Duur</p>
       </div>
       <div class="sh-strip">
@@ -332,7 +337,7 @@ function loggerHtml(a) {
 }
 
 // Tijd in een invoerveld: 90 -> '1:30'
-const tijdVeld = (sec) => (sec ? (sec >= 60 ? klok(sec) : String(sec)) : '');
+const tijdVeld = (sec) => (sec ? (sec >= 60 ? krachtKlok(sec) : String(sec)) : '');
 
 // Welke records breekt elke afgevinkte set? Vergeleken met je historie en de sets die je eerder in deze training deed.
 // Voor het eerst een oefening doen telt niet als record (er is nog niets om te verbreken).
@@ -572,7 +577,7 @@ function recordsKaart() {
   const rijen = Object.entries(rec).map(([id, r]) => {
     const e = vindOef(id);
     if ((e.soort || 'kg') === 'kg') return r.gewicht ? { e, sleutel: r.e1rm, tekst: `${getal(r.gewicht, 1)} kg zwaarste · ${getal(r.e1rm, 0)} kg 1RM` } : null;
-    return r.reps ? { e, sleutel: 0, tekst: `${e.soort === 'tijd' ? klok(r.reps) : r.reps + ' reps'} beste` } : null;
+    return r.reps ? { e, sleutel: 0, tekst: `${e.soort === 'tijd' ? krachtKlok(r.reps) : r.reps + ' reps'} beste` } : null;
   }).filter(Boolean).sort((a, b) => b.sleutel - a.sleutel || a.e.naam.localeCompare(b.e.naam, 'nl'));
   if (!rijen.length) return '';
   return `<section class="kaart grafiek-kaart" aria-label="Persoonlijke records">
@@ -646,7 +651,7 @@ function sheetOefening(s) {
     : '<p class="leeg">Nog te weinig trainingen voor een grafiek.</p>';
   const tegels = rec ? (soort === 'kg'
     ? `<div class="tegels drie">${kTegel('trophy', 'Zwaarste', getal(rec.gewicht, 1), 'kg')}${kTegel('zap', '1RM (geschat)', getal(rec.e1rm, 0), 'kg')}${kTegel('target', 'Beste set', getal(rec.setVol, 0), 'kg')}</div>`
-    : `<div class="tegels drie">${kTegel('trophy', 'Beste', soort === 'tijd' ? klok(rec.reps) : String(rec.reps), soort === 'tijd' ? '' : 'reps')}</div>`) : '';
+    : `<div class="tegels drie">${kTegel('trophy', 'Beste', soort === 'tijd' ? krachtKlok(rec.reps) : String(rec.reps), soort === 'tijd' ? '' : 'reps')}</div>`) : '';
   const hist = k.trainingen.slice().reverse().map((w) => {
     const o = w.oef.find((x) => x.id === e.id);
     return o ? `<li><span class="sub">${datumKort(w.start)}</span>${o.sets.map((x, j) => `<span class="k-hist-set">${j + 1}. ${setTekst(x, soort)}${x.t !== 'n' ? ` (${SET_SOORT[x.t].label.toLowerCase()})` : ''}</span>`).join('')}</li>` : '';
@@ -718,7 +723,7 @@ function sheetKlaar(s) {
   return `${sheetKop('Training afgerond')}
     <h3 class="k-groot">${esc(w.naam)}</h3>
     <div class="tegels drie">${kTegel('clock', 'Duur', duur(t.duur))}${kTegel('zap', 'Volume', getal(t.volume, 0), 'kg')}${kTegel('target', 'Sets', String(t.sets))}</div>
-    ${(w.prs || []).length ? `<h3 class="label k-label">${ico('trophy')}Nieuwe records</h3><ul class="k-records">${w.prs.map((p) => `<li><div><strong>${esc(vindOef(p.oef).naam)}</strong><span>${RECORD_NAAM[p.soort]}: ${p.soort === 'reps' ? (soortVan(p.oef) === 'tijd' ? klok(p.waarde) : p.waarde + ' reps') : getal(p.waarde, 1) + (p.soort === 'setVol' ? ' kg' : ' kg')}</span></div></li>`).join('')}</ul>` : '<p class="sub">Geen nieuwe records dit keer. Volgende keer beter.</p>'}
+    ${(w.prs || []).length ? `<h3 class="label k-label">${ico('trophy')}Nieuwe records</h3><ul class="k-records">${w.prs.map((p) => `<li><div><strong>${esc(vindOef(p.oef).naam)}</strong><span>${RECORD_NAAM[p.soort]}: ${p.soort === 'reps' ? (soortVan(p.oef) === 'tijd' ? krachtKlok(p.waarde) : p.waarde + ' reps') : getal(p.waarde, 1) + (p.soort === 'setVol' ? ' kg' : ' kg')}</span></div></li>`).join('')}</ul>` : '<p class="sub">Geen nieuwe records dit keer. Volgende keer beter.</p>'}
     ${s.routineNaam ? `<p class="sub">${ico('check')} Routine “${esc(s.routineNaam)}” is bijgewerkt met je gewichten en herhalingen van nu.</p>` : ''}
     <div class="k-sheet-voet">${s.routineNaam ? '' : `<button type="button" class="knop" data-k="hist-routine" data-a="${w.id}">Als routine bewaren</button>`}<button type="button" class="knop primair" data-sluit>Klaar</button></div>`;
 }
@@ -727,7 +732,11 @@ function sheetKlaar(s) {
 
 const ACTIES = {
   terug: () => { krachtUi.verborgen = true; tekenKracht(); window.scrollTo(0, 0); },
-  tab: (a) => { if (a === 'training') krachtUi.verborgen = false; krachtUi.tab = a; tekenKracht(); window.scrollTo(0, 0); },
+  tab: (a) => {
+    if (a === 'training') krachtUi.verborgen = false;
+    if (location.hash === KRACHT_HASH[a]) { tekenKracht(); window.scrollTo(0, 0); } // zelfde adres: geen hashchange, dus zelf tekenen
+    else location.hash = KRACHT_HASH[a];
+  },
   'start-leeg': () => (kr().actief ? hervat() : startTraining()),
   'start-routine': (a) => { const r = kr().routines.find((x) => x.id === a); if (r) (kr().actief ? hervat() : startTraining(r)); },
   afronden, weggooien,
@@ -820,7 +829,7 @@ const ACTIES = {
   },
   'hist-routine': (a) => { const w = kr().trainingen.find((x) => x.id === a); if (w) bewaarAlsRoutine(w); },
   'gewicht-opslaan': () => {
-    const kg = leesGetal($('kGewicht').value);
+    const kg = leesKrachtGetal($('kGewicht').value);
     if (!kg || kg > 500) { toast('Vul een gewicht in', 'Bijvoorbeeld 82,5.', true); return; }
     const k = kr(), dag = new Date().toLocaleDateString('en-CA');
     k.gewicht = k.gewicht.filter((g) => g.datum !== dag);
@@ -829,54 +838,62 @@ const ACTIES = {
   },
 };
 
-document.addEventListener('click', (e) => {
-  const knop = e.target.closest('[data-krachttab],[data-kmaat],[data-ksmaat],[data-k]');
-  if (!knop || !staat || !schema) return;
-  const d = knop.dataset;
-  if (d.krachttab) return ACTIES.tab(d.krachttab);
-  if (d.kmaat) { krachtUi.statMaat = d.kmaat; return tekenKracht(); }
-  if (d.ksmaat) { krachtUi.sheet.maat = d.ksmaat; return toonSheet(); }
-  const f = ACTIES[d.k];
-  if (f) f(d.a, d.b);
-});
+/* ---------- Luisteraars (gezet vanuit app.js) ---------- */
 
-// Typen: de gegevens meteen bewaren, zonder het scherm opnieuw te tekenen (anders raak je je cursor kwijt)
-document.addEventListener('input', (e) => {
-  const v = e.target.dataset && e.target.dataset.kveld;
-  if (!v || !schema) return;
-  const k = kr(), a = k.actief;
-  const i = +e.target.dataset.o, j = +e.target.dataset.s;
-  if (v === 'zoek') { krachtUi.zoek = e.target.value; $('kLijst').innerHTML = oefLijstHtml(krachtUi.zoek, krachtUi.groep, null); return; }
-  if (v === 'pickzoek') { const s = krachtUi.sheet; s.zoek = e.target.value; $('kPickLijst').innerHTML = oefLijstHtml(s.zoek, s.groep, s.gekozen); return; }
-  if (v === 'routinenaam') { krachtUi.sheet.draft.naam = e.target.value; return; }
-  if (v === 'rkg' || v === 'rreps') {
-    const o = krachtUi.sheet.draft.oef[i], set = o && o.sets[j];
-    if (!set) return;
-    if (v === 'rkg') set.kg = leesGetal(e.target.value);
-    else set.reps = soortVan(o.id) === 'tijd' ? leesTijd(e.target.value) : Math.round(leesGetal(e.target.value));
-    return;
-  }
-  if (!a) return;
-  if (v === 'naam') a.naam = e.target.value;
-  else if (v === 'notitie') a.notitie = e.target.value;
-  else if (v === 'onotitie' && a.oef[i]) a.oef[i].notitie = e.target.value;
-  else if (v === 'kg' && a.oef[i] && a.oef[i].sets[j]) a.oef[i].sets[j].kg = leesGetal(e.target.value);
-  else if (v === 'reps' && a.oef[i] && a.oef[i].sets[j]) {
-    const soort = soortVan(a.oef[i].id);
-    a.oef[i].sets[j].reps = soort === 'tijd' ? leesTijd(e.target.value) : Math.round(leesGetal(e.target.value));
-  } else return;
-  bewaar();
-  vulTotalen();
-});
+function krachtInit() {
+  document.addEventListener('click', (e) => {
+    const knop = e.target.closest('[data-krachttab],[data-kmaat],[data-ksmaat],[data-k]');
+    if (!knop || !staat || !schema) return;
+    const d = knop.dataset;
+    if (d.krachttab) {
+      // Een gewone link naar het tabblad; alleen als je er al bent tekenen we zelf opnieuw
+      if (d.krachttab === 'training') krachtUi.verborgen = false;
+      if (KRACHT_HASH[d.krachttab] === location.hash) { e.preventDefault(); tekenKracht(); window.scrollTo(0, 0); }
+      return;
+    }
+    if (d.kmaat) { krachtUi.statMaat = d.kmaat; return tekenKracht(); }
+    if (d.ksmaat) { krachtUi.sheet.maat = d.ksmaat; return toonSheet(); }
+    const f = ACTIES[d.k];
+    if (f) f(d.a, d.b);
+  });
 
-document.addEventListener('change', (e) => {
-  const v = e.target.dataset && e.target.dataset.kveld;
-  if (!v || !schema) return;
-  if (v === 'rust') { kr().rust = +e.target.value; bewaar(); }
-  else if (v === 'statoef') { krachtUi.statOef = e.target.value; tekenKracht(); }
-});
+  // Typen: de gegevens meteen bewaren, zonder het scherm opnieuw te tekenen (anders raak je je cursor kwijt)
+  document.addEventListener('input', (e) => {
+    const v = e.target.dataset && e.target.dataset.kveld;
+    if (!v || !schema) return;
+    const k = kr(), a = k.actief;
+    const i = +e.target.dataset.o, j = +e.target.dataset.s;
+    if (v === 'zoek') { krachtUi.zoek = e.target.value; $('kLijst').innerHTML = oefLijstHtml(krachtUi.zoek, krachtUi.groep, null); return; }
+    if (v === 'pickzoek') { const s = krachtUi.sheet; s.zoek = e.target.value; $('kPickLijst').innerHTML = oefLijstHtml(s.zoek, s.groep, s.gekozen); return; }
+    if (v === 'routinenaam') { krachtUi.sheet.draft.naam = e.target.value; return; }
+    if (v === 'rkg' || v === 'rreps') {
+      const o = krachtUi.sheet.draft.oef[i], set = o && o.sets[j];
+      if (!set) return;
+      if (v === 'rkg') set.kg = leesKrachtGetal(e.target.value);
+      else set.reps = soortVan(o.id) === 'tijd' ? leesTijd(e.target.value) : Math.round(leesKrachtGetal(e.target.value));
+      return;
+    }
+    if (!a) return;
+    if (v === 'naam') a.naam = e.target.value;
+    else if (v === 'notitie') a.notitie = e.target.value;
+    else if (v === 'onotitie' && a.oef[i]) a.oef[i].notitie = e.target.value;
+    else if (v === 'kg' && a.oef[i] && a.oef[i].sets[j]) a.oef[i].sets[j].kg = leesKrachtGetal(e.target.value);
+    else if (v === 'reps' && a.oef[i] && a.oef[i].sets[j]) {
+      const soort = soortVan(a.oef[i].id);
+      a.oef[i].sets[j].reps = soort === 'tijd' ? leesTijd(e.target.value) : Math.round(leesKrachtGetal(e.target.value));
+    } else return;
+    bewaar();
+    vulTotalen();
+  });
 
-// Venster dicht (kruisje, vegen of Esc): niets meer onthouden
-document.addEventListener('close', (e) => { if (e.target.id === 'krachtSheet') krachtUi.sheet = null; }, true);
+  document.addEventListener('change', (e) => {
+    const v = e.target.dataset && e.target.dataset.kveld;
+    if (!v || !schema) return;
+    if (v === 'rust') { kr().rust = +e.target.value; bewaar(); }
+    else if (v === 'statoef') { krachtUi.statOef = e.target.value; tekenKracht(); }
+  });
 
-setInterval(krachtTik, 1000);
+  // Venster dicht (kruisje, vegen of Esc): niets meer onthouden
+  document.addEventListener('close', (e) => { if (e.target.id === 'krachtSheet') krachtUi.sheet = null; }, true);
+  setInterval(krachtTik, 1000);
+}

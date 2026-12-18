@@ -63,7 +63,7 @@ function setTekst(s, soort) {
 }
 
 // Tekst met komma of punt naar getal ('82,5' -> 82.5). Ongeldig of negatief wordt 0.
-function leesGetal(tekst) {
+function leesKrachtGetal(tekst) {
   const n = parseFloat(String(tekst).replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 }
@@ -73,7 +73,7 @@ function leesTijd(tekst) {
   const t = String(tekst).trim();
   const m = t.match(/^(\d+):(\d{1,2})$/);
   if (m) return Number(m[1]) * 60 + Number(m[2]);
-  return Math.round(leesGetal(t));
+  return Math.round(leesKrachtGetal(t));
 }
 
 /* ---------- Records (PR's) ---------- */
@@ -101,7 +101,7 @@ function recordsVan(trainingen, vind) {
 
 // Welke records zijn er in deze training gebroken t.o.v. alles ervoor? [{ oef, soort, waarde }]
 // Alleen als er al eerder een waarde was (de allereerste keer een oefening doen is nog geen record).
-function nieuweRecords(training, eerder, vind) {
+function krachtNieuweRecords(training, eerder, vind) {
   const oud = recordsVan(eerder, vind);
   const nu = recordsVan([training], vind);
   const uit = [];

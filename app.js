@@ -226,6 +226,7 @@ function herstel(s) {
   else delete s.aanpassingen;
   if (typeof s.plek !== 'string') delete s.plek;
   if (!isObject(s.garmin)) delete s.garmin;
+  if (!isObject(s.kracht)) delete s.kracht; // krachttraining, verder gecontroleerd in kracht.js
   return s;
 }
 
@@ -248,7 +249,7 @@ function bewaar() {
 let schema, start, race, vandaag;
 const staat = laad();
 const ui = {
-  pagina: 'home',
+  pagina: 'start',
   schemaTab: 'week',   // week | maand | alles
   week: 0,             // getoonde week in het schema (0 = week 1)
   maand: [2026, 11],   // getoonde maand [jaar, maand 0-11]
@@ -1303,8 +1304,21 @@ function routeBlok(t) {
 
 /* ---------- Tekenen en navigeren ---------- */
 
-const VIEWS = { home: 'view-home', schema: 'view-schema', stats: 'view-stats', race: 'view-race' };
-const HASH = { '#home': 'home', '#schema': 'schema', '#statistieken': 'stats', '#wedstrijd': 'race' };
+const VIEWS = { start: 'view-start', home: 'view-home', schema: 'view-schema', stats: 'view-stats', kracht: 'view-kracht', race: 'view-race' };
+// De krachttabbladen hebben elk een eigen adres (KRACHT_HASH in kracht.js), maar zijn samen één pagina
+const HASH = {
+  '#start': 'start', '#home': 'home', '#schema': 'schema', '#statistieken': 'stats', '#wedstrijd': 'race',
+  '#kracht': 'kracht', '#kracht-oefeningen': 'kracht', '#kracht-historie': 'kracht', '#kracht-voortgang': 'kracht',
+};
+// Welk onderdeel hoort bij een pagina? De navigatie onderaan toont alleen de items van het huidige onderdeel.
+const ONDERDEEL = { start: 'start', home: 'hardloop', schema: 'hardloop', stats: 'hardloop', race: 'hardloop', kracht: 'kracht' };
+
+function zetNavigatie() {
+  const onderdeel = ONDERDEEL[ui.pagina];
+  document.querySelector('.nav').hidden = onderdeel === 'start'; // de voorpagina heeft zelf de tegels
+  document.body.classList.toggle('startpagina', onderdeel === 'start');
+  document.querySelectorAll('.nav [data-onderdeel]').forEach((el) => { el.hidden = el.dataset.onderdeel !== onderdeel; });
+}
 
 function tekenPagina(nieuw = false) {
   for (const [naam, id] of Object.entries(VIEWS)) {
@@ -1316,9 +1330,12 @@ function tekenPagina(nieuw = false) {
     if (a.dataset.pagina === ui.pagina) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  if (ui.pagina === 'home') tekenHome();
+  zetNavigatie();
+  if (ui.pagina === 'start') tekenStart(); // zie dashboard.js
+  else if (ui.pagina === 'home') tekenHome();
   else if (ui.pagina === 'schema') tekenSchema();
   else if (ui.pagina === 'race') tekenRace();
+  else if (ui.pagina === 'kracht') tekenKracht(); // zie kracht.js
   else tekenStats();
 }
 
@@ -1341,7 +1358,7 @@ function sluitVensters() {
 function naarPagina() {
   if (!schema) return; // nog aan het laden; na het laden wordt de pagina uit het adres getekend
   sluitVensters();
-  ui.pagina = HASH[location.hash] || 'home';
+  ui.pagina = HASH[location.hash] || 'start';
   tekenPagina(true);
   window.scrollTo(0, 0);
 }
@@ -2027,6 +2044,7 @@ function zetVandaag() {
 
 vulIconen();
 zetThema();
+krachtInit(); // luisteraars van de krachttraining (kracht.js)
 
 fetch('schema.json')
   .then((r) => r.json())
@@ -2052,7 +2070,7 @@ fetch('schema.json')
   })
   .catch((fout) => {
     console.error(fout);
-    $('view-home').innerHTML = '<p class="fout">Het schema kon niet geladen worden. Controleer schema.json.</p>';
+    $('view-start').innerHTML = '<p class="fout">Het schema kon niet geladen worden. Controleer schema.json.</p>';
   });
 
 // Offline werken + vragen of de opslag bewaard mag blijven

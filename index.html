@@ -24,21 +24,30 @@
 </head>
 <body>
   <nav class="nav" aria-label="Hoofdnavigatie">
-    <a class="nav-merk" href="#home" aria-label="Hardloopschema, naar home">
+    <a class="nav-merk" href="#start" aria-label="Hardloopschema, naar de voorpagina">
       <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27 16 5l13 22"/><path d="M10.5 27 19 13"/></svg>
       <span>Hardloopschema</span>
     </a>
-    <a class="nav-item" href="#home" data-pagina="home"><i data-ico="home"></i><span>Home</span></a>
-    <a class="nav-item" href="#schema" data-pagina="schema"><i data-ico="calendar"></i><span>Schema</span></a>
-    <a class="nav-item" href="#statistieken" data-pagina="stats"><i data-ico="chart"></i><span>Statistieken</span></a>
-    <a class="nav-item" href="#wedstrijd" data-pagina="race"><i data-ico="flag"></i><span>Race</span></a>
+    <!-- Per onderdeel een eigen set items (zie zetNavigatie in app.js); 'Start' brengt je naar de voorpagina -->
+    <a class="nav-item" href="#start" data-onderdeel="hardloop"><i data-ico="layoutDashboard"></i><span>Start</span></a>
+    <a class="nav-item" href="#home" data-onderdeel="hardloop" data-pagina="home"><i data-ico="home"></i><span>Home</span></a>
+    <a class="nav-item" href="#schema" data-onderdeel="hardloop" data-pagina="schema"><i data-ico="calendar"></i><span>Schema</span></a>
+    <a class="nav-item" href="#statistieken" data-onderdeel="hardloop" data-pagina="stats"><i data-ico="chart"></i><span>Statistieken</span></a>
+    <a class="nav-item" href="#wedstrijd" data-onderdeel="hardloop" data-pagina="race"><i data-ico="flag"></i><span>Race</span></a>
+    <a class="nav-item" href="#start" data-onderdeel="kracht" hidden><i data-ico="layoutDashboard"></i><span>Start</span></a>
+    <a class="nav-item" href="#kracht" data-onderdeel="kracht" data-krachttab="training" hidden><i data-ico="dumbbell"></i><span>Training</span></a>
+    <a class="nav-item" href="#kracht-oefeningen" data-onderdeel="kracht" data-krachttab="oefeningen" hidden><i data-ico="list"></i><span>Oefeningen</span></a>
+    <a class="nav-item" href="#kracht-historie" data-onderdeel="kracht" data-krachttab="historie" hidden><i data-ico="clock"></i><span>Historie</span></a>
+    <a class="nav-item" href="#kracht-voortgang" data-onderdeel="kracht" data-krachttab="voortgang" hidden><i data-ico="chart"></i><span>Voortgang</span></a>
     <button class="nav-item nav-instellingen" type="button" data-menu><i data-ico="settings"></i><span>Instellingen</span></button>
   </nav>
 
   <main class="inhoud">
-    <section id="view-home" class="view" aria-label="Overzicht"></section>
+    <section id="view-start" class="view" aria-label="Voorpagina"></section>
+    <section id="view-home" class="view" aria-label="Overzicht" hidden></section>
     <section id="view-schema" class="view" aria-label="Trainingsschema" hidden></section>
     <section id="view-stats" class="view" aria-label="Statistieken" hidden></section>
+    <section id="view-kracht" class="view" aria-label="Krachttraining" hidden></section>
     <section id="view-race" class="view" aria-label="Wedstrijd" hidden></section>
   </main>
 
@@ -57,6 +66,16 @@
     <div class="sheet-binnen" id="naInhoud"></div>
   </dialog>
 
+  <!-- Krachttraining: oefeningen kiezen, details, routines (schuift van onderen in beeld) -->
+  <dialog id="krachtSheet" class="sheet" aria-label="Krachttraining">
+    <div class="sheet-binnen" id="krachtSheetInhoud"></div>
+  </dialog>
+
+  <!-- Krachttraining: bevestigen (weggooien, verwijderen) -->
+  <dialog id="kBevestig" class="sheet" aria-label="Bevestigen">
+    <div class="sheet-binnen" id="kBevestigInhoud"></div>
+  </dialog>
+
   <!-- Menu + instellingen (schuift van rechts in beeld) -->
   <dialog id="menu" class="lade" aria-label="Menu en instellingen">
     <div class="lade-binnen">
@@ -69,9 +88,11 @@
       </div>
 
       <nav class="lade-nav" aria-label="Pagina's">
-        <a href="#home" data-pagina="home" data-sluit><i data-ico="home"></i>Home</a>
+        <a href="#start" data-pagina="start" data-sluit><i data-ico="layoutDashboard"></i>Start</a>
+        <a href="#home" data-pagina="home" data-sluit><i data-ico="home"></i>Hardloop-home</a>
         <a href="#schema" data-pagina="schema" data-sluit><i data-ico="calendar"></i>Schema</a>
         <a href="#statistieken" data-pagina="stats" data-sluit><i data-ico="chart"></i>Statistieken</a>
+        <a href="#kracht" data-pagina="kracht" data-sluit><i data-ico="dumbbell"></i>Kracht</a>
         <a href="#wedstrijd" data-pagina="race" data-sluit><i data-ico="flag"></i>Race</a>
       </nav>
 
@@ -146,6 +167,9 @@
   <script src="voortgang.js"></script>
   <script src="extra.js"></script>
   <script src="hartslag.js"></script>
+  <script src="krachtdata.js"></script>
+  <script src="kracht.js"></script>
+  <script src="dashboard.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
