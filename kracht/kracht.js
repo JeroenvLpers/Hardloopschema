@@ -117,14 +117,30 @@ function voegOefeningenToe(ids) {
 
 const aantalAf = (w) => w.oef.reduce((n, o) => n + o.sets.filter((s) => s.klaar).length, 0);
 
+// Eigen bevestigingsvenster (confirm() werkt niet overal, bijv. niet in een ingesloten pagina)
+function bevestig(tekst, actie, knop = 'Doorgaan') {
+  const dlg = $('kBevestig');
+  $('kBevestigInhoud').innerHTML = `<div class="k-sheet"><p class="k-bevestig-tekst">${esc(tekst)}</p>
+    <div class="k-sheet-voet"><button type="button" class="knop" data-sluit>Annuleren</button><button type="button" class="knop primair" id="kBevestigJa">${esc(knop)}</button></div></div>`;
+  $('kBevestigJa').onclick = () => { dlg.close(); actie(); };
+  dlg.showModal();
+}
+
 function afronden() {
   const k = kr(), a = k.actief;
   if (!a) return;
   const totaal = a.oef.reduce((n, o) => n + o.sets.length, 0);
   const af = aantalAf(a);
   if (!af) { toast('Nog niets afgevinkt', 'Vink minstens één set af, of gooi de training weg.', true); return; }
-  if (af < totaal && !confirm(`${totaal - af} set${totaal - af === 1 ? ' is' : 's zijn'} niet afgevinkt en ${totaal - af === 1 ? 'wordt' : 'worden'} niet bewaard.\nDoorgaan?`)) return;
+  if (af < totaal) {
+    const n = totaal - af;
+    bevestig(`${n} set${n === 1 ? ' is' : 's zijn'} niet afgevinkt en ${n === 1 ? 'wordt' : 'worden'} niet bewaard.`, rondAf, 'Toch afronden');
+  } else rondAf();
+}
 
+function rondAf() {
+  const k = kr(), a = k.actief;
+  if (!a) return;
   const w = {
     id: a.id, naam: a.naam.trim() || 'Krachttraining', start: a.start, eind: Date.now(), notitie: a.notitie, routineId: a.routineId,
     oef: a.oef.map((o) => ({ ...o, sets: o.sets.filter((s) => s.klaar) })).filter((o) => o.sets.length),
@@ -142,11 +158,12 @@ function afronden() {
 }
 
 function weggooien() {
-  if (!confirm('Deze training weggooien? Alles wat je hebt ingevuld gaat verloren.')) return;
-  kr().actief = null;
-  krachtUi.rust = null;
-  bewaar();
-  tekenKracht();
+  bevestig('Deze training weggooien? Alles wat je hebt ingevuld gaat verloren.', () => {
+    kr().actief = null;
+    krachtUi.rust = null;
+    bewaar();
+    tekenKracht();
+  }, 'Weggooien');
 }
 
 function bewaarAlsRoutine(w) {
@@ -635,8 +652,9 @@ const ACTIES = {
   'kies-training': () => openKiezer('training'),
   'oef-weg': (a) => {
     const o = kr().actief.oef[+a];
-    if (o.sets.some((s) => s.klaar) && !confirm(`${vindOef(o.id).naam} met ingevulde sets verwijderen?`)) return;
-    kr().actief.oef.splice(+a, 1); bewaar(); tekenKracht();
+    const weg = () => { kr().actief.oef.splice(+a, 1); bewaar(); tekenKracht(); };
+    if (o.sets.some((s) => s.klaar)) bevestig(`${vindOef(o.id).naam} met ingevulde sets verwijderen?`, weg, 'Verwijderen');
+    else weg();
   },
   'set-plus': (a) => { const o = kr().actief.oef[+a]; const l = o.sets[o.sets.length - 1]; o.sets.push(l ? { ...l, klaar: false } : nieuweSet(o.id, 0)); bewaar(); tekenKracht(); },
   'set-min': (a) => { const o = kr().actief.oef[+a]; if (o.sets.length > 1) { o.sets.pop(); bewaar(); tekenKracht(); vulTotalen(); } },
@@ -677,11 +695,12 @@ const ACTIES = {
     else { krachtUi.sheet = null; toonSheet(); tekenKracht(); }
   },
   'oef-verwijder': (a) => {
-    if (!confirm('Deze oefening verwijderen?')) return;
-    const k = kr();
-    k.eigen = k.eigen.filter((o) => o.id !== a);
-    k.routines.forEach((r) => { r.oef = r.oef.filter((o) => o.id !== a); });
-    oefCache = null; bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    bevestig('Deze oefening verwijderen?', () => {
+      const k = kr();
+      k.eigen = k.eigen.filter((o) => o.id !== a);
+      k.routines.forEach((r) => { r.oef = r.oef.filter((o) => o.id !== a); });
+      oefCache = null; bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    }, 'Verwijderen');
   },
   'oef-naar-training': (a) => { voegOefeningenToe([a]); bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht(); },
 
@@ -702,16 +721,19 @@ const ACTIES = {
     bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
   },
   'routine-verwijder': () => {
-    if (!confirm('Deze routine verwijderen? Je trainingen blijven bewaard.')) return;
-    const k = kr(); k.routines = k.routines.filter((r) => r.id !== krachtUi.sheet.draft.id);
-    bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    const id = krachtUi.sheet.draft.id;
+    bevestig('Deze routine verwijderen? Je trainingen blijven bewaard.', () => {
+      const k = kr(); k.routines = k.routines.filter((r) => r.id !== id);
+      bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    }, 'Verwijderen');
   },
 
   'hist-open': (a) => { krachtUi.sheet = { soort: 'hist', id: a }; toonSheet(); },
   'hist-weg': (a) => {
-    if (!confirm('Deze training verwijderen? Je records worden opnieuw berekend.')) return;
-    const k = kr(); k.trainingen = k.trainingen.filter((w) => w.id !== a);
-    bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    bevestig('Deze training verwijderen?', () => {
+      const k = kr(); k.trainingen = k.trainingen.filter((w) => w.id !== a);
+      bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht();
+    }, 'Verwijderen');
   },
   'hist-routine': (a) => { const w = kr().trainingen.find((x) => x.id === a); if (w) bewaarAlsRoutine(w); },
   'gewicht-opslaan': () => {
