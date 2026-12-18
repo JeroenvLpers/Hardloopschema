@@ -147,3 +147,11 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
 .k-rset.zonder-kg { grid-template-columns: 34px 1fr; }
 .k-routine-rij { display: grid; gap: 10px; padding: 12px; }
 .k-rset .k-set-nr { display: grid; place-items: center; }
+
+/* Gouden medaille bij een set die een record breekt */
+.k-set { position: relative; }
+.k-medaille {
+  position: absolute; right: -4px; top: -9px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  background: linear-gradient(145deg, #FBE08A, #E0A21B); color: #5A3B00; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none;
+}
+.k-medaille .ico { width: 14px; height: 14px; }

@@ -45,7 +45,7 @@ function kr() {
     for (const r of k.routines) {
       r.oef = r.oef.filter((o) => isObject(o) && typeof o.id === 'string').map((o) => ({
         id: o.id,
-        sets: Array.isArray(o.sets) ? o.sets.filter(isObject).map(routineSet) : Array.from({ length: klem(o.sets | 0 || 3, 1, 12) }, () => routineSet({})),
+        sets: Array.isArray(o.sets) ? o.sets.filter(isObject).map(routineSet) : Array.from({ length: klem(o.sets | 0 || 1, 1, 12) }, () => routineSet({})),
       }));
     }
     k.trainingen = k.trainingen.filter(geldigeTraining);
@@ -317,9 +317,28 @@ function loggerHtml(a) {
 // Tijd in een invoerveld: 90 -> '1:30'
 const tijdVeld = (sec) => (sec ? (sec >= 60 ? klok(sec) : String(sec)) : '');
 
+// Welke records breekt elke afgevinkte set? Vergeleken met je historie en de sets die je eerder in deze training deed.
+// Voor het eerst een oefening doen telt niet als record (er is nog niets om te verbreken).
+function setRecordsVan(o) {
+  const hist = recordsVan(kr().trainingen, vindOef)[o.id];
+  const soort = soortVan(o.id);
+  const beste = hist ? { ...hist } : null;
+  return o.sets.map((s) => {
+    if (!telt(s)) return [];
+    const nu = soort === 'kg' ? { gewicht: s.kg || 0, e1rm: e1rm(s.kg || 0, s.reps || 0), setVol: setVolume(s, soort) } : { reps: s.reps || 0 };
+    const gebroken = [];
+    if (beste) for (const [soortNaam, waarde] of Object.entries(nu)) if (waarde > beste[soortNaam] && beste[soortNaam] > 0) gebroken.push(soortNaam);
+    if (beste) for (const [soortNaam, waarde] of Object.entries(nu)) beste[soortNaam] = Math.max(beste[soortNaam], waarde);
+    return gebroken;
+  });
+}
+const medaille = (soorten) => soorten.length
+  ? `<span class="k-medaille" role="img" aria-label="Nieuw record: ${soorten.map((x) => RECORD_NAAM[x]).join(', ')}" title="${soorten.map((x) => RECORD_NAAM[x]).join(', ')}">${ico('medal')}</span>` : '';
+
 function oefHtml(o, i) {
   const e = vindOef(o.id), soort = e.soort || 'kg';
   const vorige = vorigeSets(o.id);
+  const prs = setRecordsVan(o);
   let nr = 0;
   const rijen = o.sets.map((s, j) => {
     if (s.t !== 'w') nr++;
@@ -332,7 +351,7 @@ function oefHtml(o, i) {
       <button type="button" class="k-set-nr t-${s.t}" data-k="set-soort" data-a="${i}" data-b="${j}" aria-label="Set ${j + 1}: ${SET_SOORT[s.t].label}. Tik om het soort te wijzigen.">${soortKnop}</button>
       <button type="button" class="k-vorige" data-k="set-vorige" data-a="${i}" data-b="${j}"${v ? '' : ' disabled'} aria-label="Neem vorige waarde over">${vTekst}</button>
       ${kg}${reps}
-      <button type="button" class="k-vink${s.klaar ? ' aan' : ''}" data-k="set-klaar" data-a="${i}" data-b="${j}" aria-pressed="${!!s.klaar}" aria-label="Set ${j + 1} afvinken">${ico('check')}</button>
+      <button type="button" class="k-vink${s.klaar ? ' aan' : ''}" data-k="set-klaar" data-a="${i}" data-b="${j}" aria-pressed="${!!s.klaar}" aria-label="Set ${j + 1} afvinken">${ico('check')}</button>${medaille(prs[j])}
     </div>`;
   }).join('');
   return `<section class="kaart k-oef" aria-label="${esc(e.naam)}">
@@ -369,6 +388,8 @@ function zetSetKlaar(i, j) {
     if (v) { if (soort === 'kg' && !s.kg) s.kg = v.kg || 0; if (!s.reps) s.reps = v.reps || 0; }
     if (isLeeg(s, soort)) { toast('Vul eerst de set in', soort === 'kg' ? 'Gewicht en herhalingen zijn nodig.' : 'Vul een aantal in.', true); return; }
     s.klaar = true;
+    const nieuw = setRecordsVan(o)[j];
+    if (nieuw.length) toast('Nieuw record!', `${vindOef(o.id).naam}: ${nieuw.map((x) => RECORD_NAAM[x].toLowerCase()).join(', ')}`);
     startRust();
     if (typeof tril === 'function') tril(8);
   } else {
@@ -717,7 +738,7 @@ const ACTIES = {
   'kies-klaar': () => {
     const s = krachtUi.sheet, ids = [...s.gekozen];
     if (s.modus === 'training') { voegOefeningenToe(ids); bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht(); }
-    else { for (const id of ids) s.draft.oef.push({ id, sets: Array.from({ length: 3 }, (_, j) => routineSet(nieuweSet(id, j))) }); krachtUi.sheet = { soort: 'routine', draft: s.draft, bestaand: s.bestaand }; toonSheet(); }
+    else { for (const id of ids) s.draft.oef.push({ id, sets: [routineSet({})] }); krachtUi.sheet = { soort: 'routine', draft: s.draft, bestaand: s.bestaand }; toonSheet(); }
   },
   'oef-nieuw': (a) => { krachtUi.sheet = { soort: 'nieuw', terug: a === 'kiezen' ? krachtUi.sheet : null }; toonSheet(); },
   'nieuw-terug': () => { krachtUi.sheet = krachtUi.sheet.terug; toonSheet(); },
