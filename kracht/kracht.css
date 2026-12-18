@@ -143,3 +143,7 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
   .k-tabs .segment button { font-size: 14px; }
 }
 .k-bevestig-tekst { font-size: 16px; padding: 16px 0 4px; }
+.k-rset { grid-template-columns: 34px 1fr 1fr; }
+.k-rset.zonder-kg { grid-template-columns: 34px 1fr; }
+.k-routine-rij { display: grid; gap: 10px; padding: 12px; }
+.k-rset .k-set-nr { display: grid; place-items: center; }

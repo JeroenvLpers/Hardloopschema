@@ -41,6 +41,13 @@ function kr() {
     for (const n of ['eigen', 'routines', 'trainingen', 'gewicht']) if (!Array.isArray(k[n])) k[n] = [];
     k.eigen = k.eigen.filter((o) => isObject(o) && typeof o.id === 'string' && typeof o.naam === 'string');
     k.routines = k.routines.filter((r) => isObject(r) && typeof r.id === 'string' && Array.isArray(r.oef));
+    // Oudere routines hadden alleen een aantal sets; nu staan kg en reps per set erin
+    for (const r of k.routines) {
+      r.oef = r.oef.filter((o) => isObject(o) && typeof o.id === 'string').map((o) => ({
+        id: o.id,
+        sets: Array.isArray(o.sets) ? o.sets.filter(isObject).map(routineSet) : Array.from({ length: klem(o.sets | 0 || 3, 1, 12) }, () => routineSet({})),
+      }));
+    }
     k.trainingen = k.trainingen.filter(geldigeTraining);
     k.gewicht = k.gewicht.filter((g) => isObject(g) && typeof g.datum === 'string' && g.kg > 0);
     if (!(k.actief && geldigeTraining(k.actief))) k.actief = null;
@@ -49,6 +56,10 @@ function kr() {
   }
   return k;
 }
+
+// Een set in een routine: soort, gewicht en herhalingen (geen 'klaar', dat hoort bij een echte training)
+const routineSet = (s) => ({ t: s.t in SET_SOORT ? s.t : 'n', kg: s.kg > 0 ? s.kg : 0, reps: s.reps > 0 ? s.reps : 0 });
+const routineVan = (w) => w.oef.map((o) => ({ id: o.id, sets: o.sets.map(routineSet) }));
 
 let oefCache = null;
 function oefMap() {
@@ -99,8 +110,12 @@ function startTraining(routine = null) {
   k.actief = {
     id: nieuwId(), naam: routine ? routine.naam : 'Krachttraining', start: Date.now(), notitie: '', routineId: routine ? routine.id : null,
     oef: (routine ? routine.oef : []).map((o) => {
+      // Waarden uit de routine, en waar die leeg zijn die van je laatste training
       const vorige = vorigeSets(o.id);
-      return { id: o.id, notitie: '', sets: Array.from({ length: Math.max(1, o.sets || 1) }, (_, i) => nieuweSet(o.id, i, vorige)) };
+      return { id: o.id, notitie: '', sets: o.sets.map((r, i) => {
+        const v = nieuweSet(o.id, i, vorige);
+        return { t: r.t, kg: r.kg || v.kg, reps: r.reps || v.reps, klaar: false };
+      }) };
     }),
   };
   krachtUi.tab = 'training';
@@ -148,11 +163,22 @@ function rondAf() {
   w.prs = nieuweRecords(w, k.trainingen, vindOef);
   k.trainingen.push(w);
   k.trainingen.sort((x, y) => x.start - y.start);
+  // Training gestart vanuit een routine: de routine onthoudt voortaan de gewichten en herhalingen van nu
+  const routine = k.routines.find((r) => r.id === w.routineId);
+  if (routine) {
+    for (const o of routine.oef) {
+      const gedaan = w.oef.find((x) => x.id === o.id);
+      if (!gedaan) continue;
+      // Gedane sets nemen de plek van de oude in; sets die je oversloeg blijven zoals ze waren
+      const nieuw = gedaan.sets.map(routineSet);
+      o.sets = [...nieuw, ...o.sets.slice(nieuw.length)];
+    }
+  }
   k.actief = null;
   krachtUi.rust = null;
   bewaar();
   krachtUi.tab = 'training';
-  krachtUi.sheet = { soort: 'klaar', id: w.id };
+  krachtUi.sheet = { soort: 'klaar', id: w.id, routineNaam: routine ? routine.naam : null };
   tekenKracht();
   toonSheet();
 }
@@ -168,7 +194,7 @@ function weggooien() {
 
 function bewaarAlsRoutine(w) {
   const k = kr();
-  const r = { id: nieuwId(), naam: w.naam, oef: w.oef.map((o) => ({ id: o.id, sets: o.sets.length })) };
+  const r = { id: nieuwId(), naam: w.naam, oef: routineVan(w) };
   k.routines.push(r);
   bewaar();
   toast('Routine bewaard', `“${r.naam}” staat nu bij je routines.`);
@@ -243,10 +269,11 @@ function tabTraining() {
   const laatste = k.trainingen[k.trainingen.length - 1];
   const routines = k.routines.map((r) => {
     const namen = r.oef.map((o) => vindOef(o.id).naam);
+    const sets = som(r.oef, (o) => o.sets.length);
     return `<article class="kaart k-routine">
       <div class="k-routine-kop"><h3>${esc(r.naam)}</h3>
         <button type="button" class="icoknop" data-k="routine-bewerk" data-a="${r.id}" aria-label="Routine ${esc(r.naam)} bewerken">${ico('settings')}</button></div>
-      <p class="sub">${esc(namen.slice(0, 4).join(', '))}${namen.length > 4 ? ` +${namen.length - 4}` : ''}${namen.length ? '' : 'Nog geen oefeningen'}</p>
+      <p class="sub">${esc(namen.slice(0, 4).join(', '))}${namen.length > 4 ? ` +${namen.length - 4}` : ''}${namen.length ? '' : 'Nog geen oefeningen'}${namen.length ? ` · ${sets} sets` : ''}</p>
       <button type="button" class="knop" data-k="start-routine" data-a="${r.id}">${ico('zap')}Start routine</button>
     </article>`;
   }).join('');
@@ -598,10 +625,21 @@ function sheetRoutine(s) {
   const d = s.draft;
   return `${sheetKop(s.bestaand ? 'Routine bewerken' : 'Nieuwe routine')}
     <label class="k-veld">Naam<input class="veld" data-kveld="routinenaam" value="${esc(d.naam)}" maxlength="60" placeholder="bijv. Push dag"></label>
-    <div class="k-routine-oef">${d.oef.map((o, i) => `<div class="k-routine-rij">
-        <span class="k-routine-naam"><strong>${esc(vindOef(o.id).naam)}</strong><small>${esc(vindOef(o.id).groep)}</small></span>
-        <span class="k-stap"><button type="button" class="icoknop" data-k="routine-sets" data-a="${i}" data-b="-1" aria-label="Minder sets">−</button><strong aria-label="${o.sets} sets">${o.sets}</strong><button type="button" class="icoknop" data-k="routine-sets" data-a="${i}" data-b="1" aria-label="Meer sets">+</button></span>
-        <button type="button" class="icoknop" data-k="routine-oefweg" data-a="${i}" aria-label="Verwijderen">${ico('x')}</button></div>`).join('') || '<p class="leeg">Nog geen oefeningen.</p>'}</div>
+    <div class="k-routine-oef">${d.oef.map((o, i) => {
+      const e = vindOef(o.id), soort = e.soort || 'kg';
+      return `<div class="k-routine-rij">
+        <div class="k-oef-kop"><span class="k-routine-naam"><strong>${esc(e.naam)}</strong><small>${esc(e.groep)}</small></span>
+          <button type="button" class="icoknop" data-k="routine-oefweg" data-a="${i}" aria-label="${esc(e.naam)} verwijderen uit de routine">${ico('x')}</button></div>
+        <div class="k-sets">
+          <div class="k-set k-rset k-set-kop${soort === 'kg' ? '' : ' zonder-kg'}"><span>Set</span>${soort === 'kg' ? '<span>kg</span>' : ''}<span>${soort === 'tijd' ? 'Tijd' : 'Reps'}</span></div>
+          ${o.sets.map((x, j) => `<div class="k-set k-rset${soort === 'kg' ? '' : ' zonder-kg'}">
+            <span class="k-set-nr t-${x.t}">${x.t === 'n' ? j + 1 : SET_SOORT[x.t].kort}</span>
+            ${soort === 'kg' ? `<input class="veld k-in" inputmode="decimal" data-kveld="rkg" data-o="${i}" data-s="${j}" value="${x.kg || ''}" placeholder="0" aria-label="Gewicht in kg, set ${j + 1}">` : ''}
+            <input class="veld k-in" inputmode="${soort === 'tijd' ? 'text' : 'numeric'}" data-kveld="rreps" data-o="${i}" data-s="${j}" value="${soort === 'tijd' ? tijdVeld(x.reps) : x.reps || ''}" placeholder="${soort === 'tijd' ? 'm:ss' : '0'}" aria-label="${soort === 'tijd' ? 'Tijd' : 'Herhalingen'}, set ${j + 1}"></div>`).join('')}
+        </div>
+        <div class="k-set-acties"><button type="button" class="knop" data-k="routine-setplus" data-a="${i}">+ Set</button><button type="button" class="knop" data-k="routine-setmin" data-a="${i}"${o.sets.length < 2 ? ' disabled' : ''}>− Set</button></div>
+      </div>`;
+    }).join('') || '<p class="leeg">Nog geen oefeningen.</p>'}</div>
     <button type="button" class="knop" data-k="routine-kies">+ Oefening toevoegen</button>
     <div class="k-sheet-voet">
       ${s.bestaand ? `<button type="button" class="knop gevaar" data-k="routine-verwijder">${ico('trash')}Verwijder</button>` : ''}
@@ -639,7 +677,8 @@ function sheetKlaar(s) {
     <h3 class="k-groot">${esc(w.naam)}</h3>
     <div class="tegels drie">${kTegel('clock', 'Duur', duur(t.duur))}${kTegel('zap', 'Volume', getal(t.volume, 0), 'kg')}${kTegel('target', 'Sets', String(t.sets))}</div>
     ${(w.prs || []).length ? `<h3 class="label k-label">${ico('trophy')}Nieuwe records</h3><ul class="k-records">${w.prs.map((p) => `<li><div><strong>${esc(vindOef(p.oef).naam)}</strong><span>${RECORD_NAAM[p.soort]}: ${p.soort === 'reps' ? (soortVan(p.oef) === 'tijd' ? klok(p.waarde) : p.waarde + ' reps') : getal(p.waarde, 1) + (p.soort === 'setVol' ? ' kg' : ' kg')}</span></div></li>`).join('')}</ul>` : '<p class="sub">Geen nieuwe records dit keer. Volgende keer beter.</p>'}
-    <div class="k-sheet-voet"><button type="button" class="knop" data-k="hist-routine" data-a="${w.id}">Als routine bewaren</button><button type="button" class="knop primair" data-sluit>Klaar</button></div>`;
+    ${s.routineNaam ? `<p class="sub">${ico('check')} Routine “${esc(s.routineNaam)}” is bijgewerkt met je gewichten en herhalingen van nu.</p>` : ''}
+    <div class="k-sheet-voet">${s.routineNaam ? '' : `<button type="button" class="knop" data-k="hist-routine" data-a="${w.id}">Als routine bewaren</button>`}<button type="button" class="knop primair" data-sluit>Klaar</button></div>`;
 }
 
 /* ---------- Bediening: kliks ---------- */
@@ -678,7 +717,7 @@ const ACTIES = {
   'kies-klaar': () => {
     const s = krachtUi.sheet, ids = [...s.gekozen];
     if (s.modus === 'training') { voegOefeningenToe(ids); bewaar(); krachtUi.sheet = null; toonSheet(); tekenKracht(); }
-    else { for (const id of ids) s.draft.oef.push({ id, sets: 3 }); krachtUi.sheet = { soort: 'routine', draft: s.draft, bestaand: s.bestaand }; toonSheet(); }
+    else { for (const id of ids) s.draft.oef.push({ id, sets: Array.from({ length: 3 }, (_, j) => routineSet(nieuweSet(id, j))) }); krachtUi.sheet = { soort: 'routine', draft: s.draft, bestaand: s.bestaand }; toonSheet(); }
   },
   'oef-nieuw': (a) => { krachtUi.sheet = { soort: 'nieuw', terug: a === 'kiezen' ? krachtUi.sheet : null }; toonSheet(); },
   'nieuw-terug': () => { krachtUi.sheet = krachtUi.sheet.terug; toonSheet(); },
@@ -707,9 +746,10 @@ const ACTIES = {
   'routine-nieuw': () => { krachtUi.sheet = { soort: 'routine', draft: { id: null, naam: '', oef: [] }, bestaand: false }; toonSheet(); },
   'routine-bewerk': (a) => {
     const r = kr().routines.find((x) => x.id === a);
-    if (r) { krachtUi.sheet = { soort: 'routine', draft: { id: r.id, naam: r.naam, oef: r.oef.map((o) => ({ ...o })) }, bestaand: true }; toonSheet(); }
+    if (r) { krachtUi.sheet = { soort: 'routine', draft: { id: r.id, naam: r.naam, oef: r.oef.map((o) => ({ id: o.id, sets: o.sets.map((x) => ({ ...x })) })) }, bestaand: true }; toonSheet(); }
   },
-  'routine-sets': (a, b) => { const o = krachtUi.sheet.draft.oef[+a]; o.sets = klem(o.sets + +b, 1, 12); toonSheet(); },
+  'routine-setplus': (a) => { const o = krachtUi.sheet.draft.oef[+a]; if (o.sets.length < 12) o.sets.push({ ...o.sets[o.sets.length - 1] } || routineSet({})); toonSheet(); },
+  'routine-setmin': (a) => { const o = krachtUi.sheet.draft.oef[+a]; if (o.sets.length > 1) o.sets.pop(); toonSheet(); },
   'routine-oefweg': (a) => { krachtUi.sheet.draft.oef.splice(+a, 1); toonSheet(); },
   'routine-kies': () => openKiezer('routine', krachtUi.sheet.draft, krachtUi.sheet.bestaand),
   'routine-opslaan': () => {
@@ -766,6 +806,13 @@ document.addEventListener('input', (e) => {
   if (v === 'zoek') { krachtUi.zoek = e.target.value; $('kLijst').innerHTML = oefLijstHtml(krachtUi.zoek, krachtUi.groep, null); return; }
   if (v === 'pickzoek') { const s = krachtUi.sheet; s.zoek = e.target.value; $('kPickLijst').innerHTML = oefLijstHtml(s.zoek, s.groep, s.gekozen); return; }
   if (v === 'routinenaam') { krachtUi.sheet.draft.naam = e.target.value; return; }
+  if (v === 'rkg' || v === 'rreps') {
+    const o = krachtUi.sheet.draft.oef[i], set = o && o.sets[j];
+    if (!set) return;
+    if (v === 'rkg') set.kg = leesGetal(e.target.value);
+    else set.reps = soortVan(o.id) === 'tijd' ? leesTijd(e.target.value) : Math.round(leesGetal(e.target.value));
+    return;
+  }
   if (!a) return;
   if (v === 'naam') a.naam = e.target.value;
   else if (v === 'notitie') a.notitie = e.target.value;
