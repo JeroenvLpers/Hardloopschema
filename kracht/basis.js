@@ -11,6 +11,8 @@
 // Een icoon dat het hardloopschema niet heeft
 ICONEN.dumbbell = '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>';
 
+ICONEN.list = '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>';
+
 const KRACHT_OPSLAG = 'kracht-test-v1';
 const schema = { naam: 'Kracht' }; // kracht.js controleert hiermee of de pagina klaar is
 
@@ -59,8 +61,11 @@ function tril(patroon) {
   try { if (navigator.vibrate) navigator.vibrate(patroon); } catch (e) { /* negeren */ }
 }
 
+// Kop met bergenlandschap, zoals in het hardloopschema (bergen() komt uit kunst.js)
 function paginaKop(titel, sub) {
   return `<header class="paginakop">
+    <div class="kop-kunst" aria-hidden="true">${bergen(83, { top: 0.22, onder: 0.5 })}</div>
+    <div class="kopbalk"></div>
     <h1 class="paginatitel">${titel}</h1>
     ${sub ? `<p class="sub">${sub}</p>` : ''}
   </header>`;

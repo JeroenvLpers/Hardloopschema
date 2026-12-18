@@ -12,6 +12,17 @@
 </head>
 <body>
   <!-- Losse test van de krachttraining-tracker. Eigen opslag (kracht-test-v1), niet gekoppeld aan het hardloopschema. -->
+  <nav class="nav" aria-label="Hoofdnavigatie">
+    <span class="nav-merk">
+      <svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 27 16 5l13 22"/><path d="M10.5 27 19 13"/></svg>
+      <span>Kracht</span>
+    </span>
+    <button class="nav-item" type="button" data-krachttab="training"><i data-ico="dumbbell"></i><span>Training</span></button>
+    <button class="nav-item" type="button" data-krachttab="oefeningen"><i data-ico="list"></i><span>Oefeningen</span></button>
+    <button class="nav-item" type="button" data-krachttab="historie"><i data-ico="clock"></i><span>Historie</span></button>
+    <button class="nav-item" type="button" data-krachttab="voortgang"><i data-ico="chart"></i><span>Voortgang</span></button>
+  </nav>
+
   <main class="inhoud">
     <section id="view-kracht" class="view" aria-label="Krachttraining"></section>
   </main>
@@ -25,6 +36,7 @@
   </dialog>
 
   <script src="../iconen.js"></script>
+  <script src="../kunst.js"></script>
   <script src="../grafieken.js"></script>
   <script src="basis.js"></script>
   <script src="krachtdata.js"></script>

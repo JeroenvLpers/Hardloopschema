@@ -263,11 +263,11 @@ function tekenKracht() {
   const nu = Date.now();
   const dezeWeek = k.trainingen.filter((w) => w.start >= weekStart(nu)).length;
   const sub = a ? 'Training bezig' : k.trainingen.length ? `${dezeWeek} training${dezeWeek === 1 ? '' : 'en'} deze week` : 'Houd je krachttraining bij';
-  const tabs = segment('krachttab', [['training', 'Training'], ['oefeningen', 'Oefeningen'], ['historie', 'Historie'], ['voortgang', 'Voortgang']], krachtUi.tab);
+  document.querySelectorAll('.nav [data-krachttab]').forEach((n) => { if (n.dataset.krachttab === krachtUi.tab) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   const banner = a && (krachtUi.tab !== 'training' || krachtUi.verborgen)
     ? `<button type="button" class="k-banner" data-k="tab" data-a="training">${ico('dumbbell')}<span><strong>${esc(a.naam)}</strong> is bezig · <span data-ktijd>${klok((nu - a.start) / 1000)}</span></span>${ico('arrowRight')}</button>` : '';
   const inhoud = { training: tabTraining, oefeningen: tabOefeningen, historie: tabHistorie, voortgang: tabVoortgang }[krachtUi.tab]();
-  $('view-kracht').innerHTML = `${paginaKop('Kracht', sub)}<div class="k-tabs">${tabs}</div>${banner}<div class="k-inhoud">${inhoud}</div>`;
+  $('view-kracht').innerHTML = `${paginaKop('Kracht', sub)}${banner}<div class="k-inhoud">${inhoud}</div>`;
 }
 
 /* ---------- Tab: Training ---------- */
@@ -305,15 +305,22 @@ function loggerHtml(a) {
   const t = totalenAkt(a);
   const rust = [0, 30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}"${kr().rust === s ? ' selected' : ''}>${s ? klok(s) : 'Uit'}</option>`).join('');
   return `<button type="button" class="k-terug" data-k="terug" aria-label="Terug naar het dashboard. De training blijft bezig.">${ico('chevronLeft')}Dashboard</button>
-    <section class="kaart k-kop">
-      <input class="veld k-naam" data-kveld="naam" value="${esc(a.naam)}" aria-label="Naam van de training" maxlength="60">
-      <div class="k-meta">
-        <span><span class="label">Duur</span><strong data-ktijd>${klok((Date.now() - a.start) / 1000)}</strong></span>
-        <span><span class="label">Volume</span><strong id="kVolume">${kgTekst(t.volume)}</strong></span>
-        <span><span class="label">Sets</span><strong id="kSets">${t.sets}</strong></span>
+    <section class="stats-held donker k-hero" aria-label="Je training">
+      <div class="sh-boven">
+        <span class="label">${ico('dumbbell')}Training bezig</span>
+        <input class="veld k-naam" data-kveld="naam" value="${esc(a.naam)}" aria-label="Naam van de training" maxlength="60">
+        <p class="sh-getal" data-ktijd>${klok((Date.now() - a.start) / 1000)}</p>
+        <p class="sh-plan">Duur</p>
       </div>
-      <input class="veld" data-kveld="notitie" value="${esc(a.notitie || '')}" placeholder="Notities bij de training" aria-label="Notities bij de training">
-      <label class="k-rust-keuze">${ico('timer')}Rusttimer<select class="veld" data-kveld="rust">${rust}</select></label>
+      <div class="sh-strip">
+        <div>${ico('zap')}<strong id="kVolume">${kgTekst(t.volume)}</strong><span>Volume</span></div>
+        <div>${ico('target')}<strong id="kSets">${t.sets}</strong><span>Sets</span></div>
+        <div>${ico('dumbbell')}<strong>${a.oef.length}</strong><span>Oefeningen</span></div>
+      </div>
+      <div class="k-hero-voet">
+        <input class="veld" data-kveld="notitie" value="${esc(a.notitie || '')}" placeholder="Notities bij de training" aria-label="Notities bij de training">
+        <label class="k-rust-keuze">${ico('timer')}Rusttimer<select class="veld" data-kveld="rust">${rust}</select></label>
+      </div>
     </section>
     <div id="kRustHost" class="k-rust-host">${rustHtml()}</div>
     ${a.oef.map((o, i) => oefHtml(o, i)).join('') || '<p class="leeg kaart">Nog geen oefeningen. Voeg er een toe om te beginnen.</p>'}
@@ -487,20 +494,24 @@ function tabVoortgang() {
   const groepTotaal = som(groepen, (g) => g.sets) || 1;
 
   return `<div class="stats-raster">
-    <section class="tegels" aria-label="Totalen">
-      ${kTegel('dumbbell', 'Trainingen', String(lijst.length))}
-      ${kTegel('flame', 'Weken op rij', String(weekReeks(lijst, nu)))}
-      ${kTegel('zap', 'Totaal volume', getal(volume / 1000, 1), 'ton')}
-      ${kTegel('target', 'Sets', String(sets))}
+    <section class="stats-held donker" aria-label="Volume per week">
+      <div class="sh-vlak" data-scrub-vlak>
+        <div class="sh-boven">
+          <span class="label">Volume per week</span>
+          <p class="sh-getal" data-scrub-waarde>${getal(volWeken[volWeken.length - 1].volume, 0)}<small> kg</small></p>
+          <p class="sh-plan" data-scrub-label>deze week · laatste 12 weken</p>
+        </div>
+        ${lijnGrafiek([{ punten: volPunten, soort: 'hoofd' }], { hoogte: 130, scrub: volScrub })}
+      </div>
+      <div class="sh-strip">
+        <div>${ico('dumbbell')}<strong>${lijst.length}</strong><span>Trainingen</span></div>
+        <div>${ico('flame')}<strong>${weekReeks(lijst, nu)}<small> wkn</small></strong><span>Op rij</span></div>
+        <div>${ico('target')}<strong>${sets}</strong><span>Sets</span></div>
+      </div>
     </section>
     <section class="kaart grafiek-kaart" aria-label="Trainingen per week">
       <div class="gk-kop"><h2>Trainingen per week</h2><span class="sub">laatste 8 weken</span></div>
       ${staafGrafiek(weekItems, { eenheid: 'trainingen' })}
-    </section>
-    <section class="kaart grafiek-kaart" aria-label="Volume per week" data-scrub-vlak>
-      <div class="gk-kop"><h2>Volume per week</h2><span class="sub" data-scrub-label>laatste 12 weken</span></div>
-      <p class="k-groot" data-scrub-waarde>${getal(volWeken[volWeken.length - 1].volume, 0)}<small> kg deze week</small></p>
-      ${lijnGrafiek([{ punten: volPunten, soort: 'hoofd' }], { hoogte: 120, scrub: volScrub })}
     </section>
     <section class="kaart grafiek-kaart" aria-label="Sets per spiergroep">
       <div class="gk-kop"><h2>Spiergroepen</h2><span class="sub">sets, laatste 30 dagen</span></div>
