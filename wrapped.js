@@ -55,22 +55,22 @@ const HR_ZONES = [
 ];
 
 // Seconden per zone uit een of meer hartslagverdelingen (hokjes van 5 slagen/min vanaf 60)
-function hrZoneTijden(histogrammen, max) {
+function hrZoneTijden(histogrammen) {
+  const grenzen = hrGrenzen(); // zie hartslag.js
   const uit = HR_ZONES.map(() => 0);
   for (const h of histogrammen) {
     h.forEach((sec, i) => {
       if (!sec) return;
-      const deel = (62.5 + 5 * i) / max;
-      uit[HR_ZONES.findIndex((z) => deel < z.tot)] += sec;
+      const z = grenzen.findIndex((g) => 62.5 + 5 * i < g);
+      uit[z < 0 ? 4 : z] += sec;
     });
   }
   return uit;
 }
 
 function hrZoneVerdeling(histogrammen) {
-  const max = maxHartslag();
-  if (!max || !histogrammen.length) return '';
-  const tijden = hrZoneTijden(histogrammen, max);
+  if (!hrGrenzen() || !histogrammen.length) return '';
+  const tijden = hrZoneTijden(histogrammen);
   const totaal = som(tijden, (s) => s);
   if (!totaal) return '';
   return verdeling(HR_ZONES.map((z, i) => ({ label: z.label, pct: (tijden[i] / totaal) * 100 })));
@@ -114,7 +114,7 @@ function hartslagKaart() {
       <div><span class="label">${ico('zap')}Hoogst gemeten</span><strong>${max ? Math.round(max) : '–'}<small> /min</small></strong></div>
     </div>
     ${zones ? `<h3 class="sectietitel hr-titel">Tijd per zone · ${recent.length ? 'laatste 4 weken' : 'alle lopen'}</h3>${zones}
-      <p class="sub">Zones zijn een deel van je hoogst gemeten hartslag (${Math.round(max)}).</p>` : ''}
+      <p class="sub">Zones op basis van een maximum van ${hrProfiel().max} (${hrProfiel().bron}). Aanpassen kan in Instellingen.</p>` : ''}
     <h3 class="sectietitel hr-titel">Hartslag bij rustig tempo</h3>
     ${trend}
   </section>`;

@@ -149,7 +149,7 @@ function tempoBereik(tekst) {
 }
 
 // Afstand, tempo en rust van één stap
-function stapInfo(s) {
+function stapInfo(s, rustig) {
   const tekst = `${s.titel} ${s.detail || ''}`;
   let afstand = 0, herhalingen = 1;
   const h = s.titel.match(/^(\d+)\s*[×x]\s*([\d,]+)\s*(km|m)\b/);
@@ -165,7 +165,7 @@ function stapInfo(s) {
   const p = (s.detail || '').match(/(\d+):(\d{2})\s*\/km/);
   if (p) { tempoSec = p[1] * 60 + +p[2]; expliciet = true; }
   else if (/rustig/i.test(s.detail || '')) {
-    const b = tempoBereik(schema.rustigTempo);
+    const b = tempoBereik(rustig || schema.rustigTempo);
     if (b) tempoSec = (b[0] + b[1]) / 2;
   }
 
@@ -182,7 +182,7 @@ function stapInfo(s) {
 function geschatteTijd(t) {
   let sec = 0;
   for (const s of t.stappen) {
-    const i = stapInfo(s);
+    const i = stapInfo(s, t.rustigTempo);
     if (!i.afstand || !i.tempoSec) return null;
     sec += i.afstand * i.tempoSec + i.rust;
   }
@@ -191,11 +191,11 @@ function geschatteTijd(t) {
 
 // Doeltempo als tekst: '5:10 /km', '6:05–6:35 /km', het rustige tempo, of de omschrijving
 function doelTempo(t) {
-  const info = t.stappen.map(stapInfo);
+  const info = t.stappen.map((s) => stapInfo(s, t.rustigTempo));
   const vast = [...new Set(info.filter((i) => i.expliciet).map((i) => i.tempoSec))].sort((a, b) => a - b);
   if (vast.length === 1) return tempoTekst(vast[0]) + ' /km';
   if (vast.length > 1) return `${tempoTekst(vast[0])}–${tempoTekst(vast[vast.length - 1])} /km`;
-  if (info.some((i) => i.tempoSec) && schema.rustigTempo) return schema.rustigTempo;
+  if (info.some((i) => i.tempoSec) && schema.rustigTempo) return t.rustigTempo || schema.rustigTempo;
   return t.stappen.map((s) => s.detail).find(Boolean) || '';
 }
 
@@ -220,6 +220,10 @@ function herstel(s) {
   if (!(Array.isArray(s.dagen) && s.dagen.length === 3 && s.dagen.every(isDag))) s.dagen = null;
   if (!Array.isArray(s.pauzes)) delete s.pauzes;
   if (!Array.isArray(s.gevierd)) delete s.gevierd;
+  if (!Array.isArray(s.paklijst)) delete s.paklijst;
+  if (!isObject(s.hr)) delete s.hr;
+  if (Array.isArray(s.aanpassingen)) s.aanpassingen = s.aanpassingen.filter((a) => isObject(a) && [a.op, a.vanaf, a.delta].every(Number.isFinite));
+  else delete s.aanpassingen;
   if (typeof s.plek !== 'string') delete s.plek;
   if (!isObject(s.garmin)) delete s.garmin;
   return s;
@@ -300,7 +304,8 @@ function trainingenVan(w) {
     const id = `w${s + 1}-${i + 1}`;
     const standaard = t.vasteDag || dagen[i] || dagen[dagen.length - 1];
     const dag = t.vasteDag || staat.verplaatst[id] || standaard;
-    return { id, w, sw: s, t, dag, standaard, datum: start + w * 7 + dag - 1 };
+    const datum = start + w * 7 + dag - 1;
+    return { id, w, sw: s, t: pasAan(t, tempoVerschuiving(datum)), dag, standaard, datum };
   }).sort((a, b) => a.dag - b.dag);
 }
 
@@ -672,10 +677,8 @@ function tekenHome() {
       <p class="label doel-regel">${ico('flag')}<span>${esc(w.naam)} · ${esc(w.afstand)} · ${kort(race, false)} ${jaar(race)}</span></p>
     </header>
 
-    ${wrappedBanner()}
-
     <div class="home-raster">
-      <div class="ha-volgende">${volgendeKaart(v)}</div>
+      <div class="ha-volgende">${vandaagRegel()}${volgendeKaart(v)}${weerBlok(v)}${voorstelBanner()}${wrappedBanner()}</div>
 
       <section class="kaart voortgang ha-voortgang" aria-label="Je voortgang">
         <div class="vg-boven">
@@ -729,6 +732,14 @@ function tegel(icoon, label, waarde, eenheid, accent = false) {
   </div>`;
 }
 
+// Staat er vandaag niets open, dan dat eerst zeggen
+function vandaagRegel() {
+  if (vandaag < start || vandaag > race) return '';
+  const op = alle().filter((x) => x.datum === vandaag);
+  if (op.some((x) => !isKlaar(x))) return '';
+  return `<p class="vandaag-regel">${ico(op.length ? 'circleCheck' : 'moon')}${op.length ? 'Training van vandaag gedaan' : 'Vandaag rustdag'}</p>`;
+}
+
 function volgendeKaart(v) {
   if (!v) {
     const allesKlaar = alle().every(isKlaar);
@@ -749,6 +760,7 @@ function volgendeKaart(v) {
       <span class="vk-datum">${lang(v.datum)}</span>
       <span class="vk-regel">${ico('footprints')}${km(v.t.km)} · ${esc(doelTempo(v.t))}</span>
       <span class="vk-meta">${esc(titelVan(v))}${est ? ` · ≈ ${duur(est)}` : ''}</span>
+      <span class="vk-stappen">${v.t.stappen.map((s) => `<span>${esc(s.titel)}<em>${esc(s.detail || '')}</em></span>`).join('')}</span>
     </span>
     <span class="rond-pijl">${ico('arrowRight')}</span>
   </button>`;
@@ -766,6 +778,7 @@ function tekenSchema() {
   $('view-schema').innerHTML = `
     ${paginaKop('Trainingsschema', `${esc(w.naam)} · ${esc(w.afstand)} · ${schema.weken.length} weken`, 23)}
     ${segment('schematab', [['week', 'Week'], ['maand', 'Maand'], ['alles', 'Alles']], ui.schemaTab)}
+    ${verschuivingRegel()}
     <div class="tab-inhoud">${inhoud}</div>`;
 }
 
@@ -951,6 +964,7 @@ function tekenStats() {
     ${segment('statstab', [['week', 'Week'], ['maand', 'Maand'], ['alles', 'Heel schema']], ui.statsTab)}
 
     <div class="stats-raster tab-inhoud">
+      ${progressieKaart()}
       <section class="stats-held donker" aria-label="Totale afstand">
         <div class="sh-vlak" data-scrub-vlak>
           <div class="sh-boven">
@@ -1002,6 +1016,8 @@ function tekenStats() {
         <div class="consistentie">${schema.weken.map((_, i) => `<div class="cs-week${i === nu ? ' nu' : ''}" title="Week ${i + 1}">${trainingenVan(i).map((x) =>
           `<i class="${isKlaar(x) ? 'klaar' : x.datum < vandaag ? 'gemist' : 'open'}"></i>`).join('')}<span>${i + 1}</span></div>`).join('')}</div>
       </section>
+
+      ${routeKaart()}
     </div>`;
 }
 
@@ -1165,7 +1181,7 @@ function tekenDetail() {
   const stappen = t.stappen.map((s) => `
     <li>
       <div class="stap-hoofd"><span class="stap-titel">${esc(s.titel)}</span><span class="stap-detail">${esc(s.detail || '')}</span></div>
-      ${schema.rustigTempo && /rustig/i.test(s.detail || '') ? `<span class="stap-noot">${esc(schema.rustigTempo)}</span>` : ''}
+      ${schema.rustigTempo && /rustig/i.test(s.detail || '') ? `<span class="stap-noot">${esc(t.rustigTempo || schema.rustigTempo)}</span>` : ''}
       ${s.rust ? `<span class="stap-rust">${esc(s.rust)}</span>` : ''}
     </li>`).join('');
 
@@ -1287,8 +1303,8 @@ function routeBlok(t) {
 
 /* ---------- Tekenen en navigeren ---------- */
 
-const VIEWS = { home: 'view-home', schema: 'view-schema', stats: 'view-stats' };
-const HASH = { '#home': 'home', '#schema': 'schema', '#statistieken': 'stats' };
+const VIEWS = { home: 'view-home', schema: 'view-schema', stats: 'view-stats', race: 'view-race' };
+const HASH = { '#home': 'home', '#schema': 'schema', '#statistieken': 'stats', '#wedstrijd': 'race' };
 
 function tekenPagina(nieuw = false) {
   for (const [naam, id] of Object.entries(VIEWS)) {
@@ -1302,12 +1318,14 @@ function tekenPagina(nieuw = false) {
   });
   if (ui.pagina === 'home') tekenHome();
   else if (ui.pagina === 'schema') tekenSchema();
+  else if (ui.pagina === 'race') tekenRace();
   else tekenStats();
 }
 
 function teken() {
   tekenPagina();
   if (detail.open) tekenDetail();
+  if ($('na').open) tekenNabespreking();
 }
 
 // Bij het wisselen van pagina (ook met de terugknop) blijft er niets van de vorige pagina openstaan
@@ -1344,7 +1362,7 @@ function wisselKlaar(id) {
   staat.gevierd = behaald.map((b) => b.id);
   bewaar();
   teken();
-  if (!staat.klaar[id]) return;
+  if (!staat.klaar[id]) { if (naId === id && $('na').open) $('na').close(); return; }
 
   document.querySelectorAll(`[data-check="${id}"]`).forEach((el) => el.classList.add('pop'));
   if (x.t.soort === 'wedstrijd') {
@@ -1356,15 +1374,11 @@ function wisselKlaar(id) {
   const nieuweBadges = behaald.filter((b) => !gevierd.has(b.id));
   if (nieuweBadges.length) {
     // Eerst het vinkje zien poppen, dan de viering
-    setTimeout(() => badgeViering(nieuweBadges), 650);
+    setTimeout(() => badgeViering(nieuweBadges, () => openNabespreking(id), 'Bekijk je loop'), 650);
     return;
   }
-  if (trainingenVan(x.w).every(isKlaar)) {
-    tril([20, 80, 40]);
-    toast(`Week ${x.w + 1} voltooid`, 'Alle trainingen van deze week zijn klaar.');
-  } else {
-    tril(25);
-  }
+  tril(trainingenVan(x.w).every(isKlaar) ? [20, 80, 40] : 25);
+  setTimeout(() => openNabespreking(id), 450);
 }
 
 function toast(titel, tekst, fout = false) {
@@ -1624,10 +1638,11 @@ document.documentElement.addEventListener('mouseleave', scrubStop);
 /* ---------- Bediening (één centrale klik-afhandeling) ---------- */
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
+  const el = e.target.closest('[data-voorstel],[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
   if (!el || !schema) return;
   const d = el.dataset;
 
+  if (d.voorstel) return voorstelKeuze(d.voorstel);
   if (d.check) return wisselKlaar(d.check);
   if (d.open) { if ($('uitleg').open) $('uitleg').close(); return openDetail(d.open); }
   if (d.dagkeuze) return openDagkeuze(Number(d.dagkeuze));
@@ -1666,6 +1681,7 @@ for (const dlg of document.querySelectorAll('dialog')) {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 }
 detail.addEventListener('close', () => { ui.detail = null; });
+$('na').addEventListener('close', () => { naId = null; });
 
 /*
  * Naar beneden vegen sluit het venster. Je kunt beginnen op het donkere bovenblok, of ergens anders
@@ -1721,27 +1737,42 @@ function veegOmTeSluiten(dlg) {
 }
 veegOmTeSluiten(detail);
 veegOmTeSluiten($('uitleg'));
+veegOmTeSluiten($('na'));
 
-// Gelopen km / tijd: direct bewaren tijdens het typen
-detail.addEventListener('input', (e) => {
-  const veld = e.target.dataset.veld;
-  if (!veld || !ui.detail) return;
-  const id = ui.detail;
-  let waarde = e.target.value.trim();
+// Gelopen km / tijd: direct bewaren tijdens het typen (in het trainingsdetail en in de nabespreking)
+function bewaarInvoer(id, invoer) {
+  const veld = invoer.dataset.veld;
+  let waarde = invoer.value.trim();
   if (veld === 'tijd') {
     waarde = tijdMasker(waarde);
-    e.target.value = waarde;
+    invoer.value = waarde;
   }
   const g = { ...staat.gelopen[id], [veld]: waarde };
   delete g.bron; // zelf aangepast: jouw cijfers gaan voor die van Garmin
   if (!g.km && !g.tijd) delete staat.gelopen[id];
   else staat.gelopen[id] = g;
   bewaar();
+  invoer.toggleAttribute('aria-invalid', veld === 'tijd' ? tijdOngeldig(g.tijd) : kmOngeldig(g.km));
+  return g;
+}
+
+detail.addEventListener('input', (e) => {
+  if (!e.target.dataset.veld || !ui.detail) return;
+  const id = ui.detail;
+  const g = bewaarInvoer(id, e.target);
   // Alleen de tempo-regel bijwerken (dan blijft je cursor staan) en de pagina erachter
   detail.querySelector('.tempo-regel').innerHTML = tempoRegel(g);
-  e.target.toggleAttribute('aria-invalid', veld === 'tijd' ? tijdOngeldig(g.tijd) : kmOngeldig(g.km));
   const blok = detail.querySelector('.garmin-blok');
   if (blok) blok.outerHTML = garminBlok(vind(id), g);
+  tekenPagina();
+});
+
+$('na').addEventListener('input', (e) => {
+  if (!e.target.dataset.veld || !naId) return;
+  bewaarInvoer(naId, e.target);
+  const x = vind(naId);
+  $('naRest').innerHTML = naRest(x);
+  $('na').querySelector('.na-oordeel').textContent = oordeelVan(x);
   tekenPagina();
 });
 
@@ -1769,6 +1800,7 @@ function openMenu() {
   $('garminToken').value = (staat.garmin && staat.garmin.token) || '';
   tekenGarmin();
   tekenHerinnering();
+  tekenHartslagCalc();
   $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
   $('avatar').textContent = initiaal();
   $('profielNaam').textContent = schema.naam || 'Hardloopschema';
@@ -1836,6 +1868,7 @@ $('resetBtn').onclick = () => {
   staat.klaar = {};
   staat.gelopen = {};
   delete staat.gevierd;
+  delete staat.aanpassingen;
   if (staat.garmin) { staat.garmin.acts = {}; staat.garmin.koppel = {}; } // koppeling zelf blijft
   bewaar();
   menu.close();

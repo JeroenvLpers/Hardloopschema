@@ -31,6 +31,7 @@
     <a class="nav-item" href="#home" data-pagina="home"><i data-ico="home"></i><span>Home</span></a>
     <a class="nav-item" href="#schema" data-pagina="schema"><i data-ico="calendar"></i><span>Schema</span></a>
     <a class="nav-item" href="#statistieken" data-pagina="stats"><i data-ico="chart"></i><span>Statistieken</span></a>
+    <a class="nav-item" href="#wedstrijd" data-pagina="race"><i data-ico="flag"></i><span>Race</span></a>
     <button class="nav-item nav-instellingen" type="button" data-menu><i data-ico="settings"></i><span>Instellingen</span></button>
   </nav>
 
@@ -38,6 +39,7 @@
     <section id="view-home" class="view" aria-label="Overzicht"></section>
     <section id="view-schema" class="view" aria-label="Trainingsschema" hidden></section>
     <section id="view-stats" class="view" aria-label="Statistieken" hidden></section>
+    <section id="view-race" class="view" aria-label="Wedstrijd" hidden></section>
   </main>
 
   <!-- Details van één training (schuift van onderen in beeld) -->
@@ -48,6 +50,11 @@
   <!-- Uitleg bij een cijfer, bijv. de verwachte eindtijd (schuift van onderen in beeld) -->
   <dialog id="uitleg" class="sheet" aria-label="Uitleg">
     <div class="sheet-binnen" id="uitlegInhoud"></div>
+  </dialog>
+
+  <!-- Nabespreking na het afvinken -->
+  <dialog id="na" class="sheet" aria-label="Nabespreking van je training">
+    <div class="sheet-binnen" id="naInhoud"></div>
   </dialog>
 
   <!-- Menu + instellingen (schuift van rechts in beeld) -->
@@ -65,7 +72,21 @@
         <a href="#home" data-pagina="home" data-sluit><i data-ico="home"></i>Home</a>
         <a href="#schema" data-pagina="schema" data-sluit><i data-ico="calendar"></i>Schema</a>
         <a href="#statistieken" data-pagina="stats" data-sluit><i data-ico="chart"></i>Statistieken</a>
+        <a href="#wedstrijd" data-pagina="race" data-sluit><i data-ico="flag"></i>Race</a>
       </nav>
+
+      <section class="lade-sectie" id="hrCalc">
+        <h3 class="label">Hartslagzones</h3>
+        <p class="sub">De tips en grafieken rekenen met deze zones. Ken je je maximale hartslag niet, dan volstaat je leeftijd.</p>
+        <div class="velden">
+          <label>Leeftijd<input id="hrLeeftijd" class="veld" data-hr="leeftijd" inputmode="numeric" placeholder="bijv. 25"></label>
+          <label>Rusthartslag<input id="hrRust" class="veld" data-hr="rust" inputmode="numeric" placeholder="optioneel"></label>
+        </div>
+        <div class="velden">
+          <label>Maximale hartslag<input id="hrMaxVeld" class="veld" data-hr="max" inputmode="numeric" placeholder="optioneel"></label>
+        </div>
+        <div id="hrUit"></div>
+      </section>
 
       <section class="lade-sectie">
         <h3 class="label">Trainingsdagen</h3>
@@ -121,6 +142,10 @@
   <script src="garmin.js"></script>
   <script src="wrapped.js"></script>
   <script src="herinnering.js"></script>
+  <script src="aanpassen.js"></script>
+  <script src="voortgang.js"></script>
+  <script src="extra.js"></script>
+  <script src="hartslag.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

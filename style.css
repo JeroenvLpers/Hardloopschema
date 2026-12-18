@@ -1420,7 +1420,7 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
   .voet-kunst { margin-left: -40px; margin-right: -40px; }
 
   .stats-raster { grid-template-columns: 1fr 1fr; gap: 20px 24px; }
-  .stats-held, .stats-tegels { grid-column: 1 / -1; }
+  .stats-raster .progressie, .routekaart, .stats-held, .stats-tegels { grid-column: 1 / -1; }
   .sh-getal { font-size: 72px; }
 
   .toast { left: calc(50% + 120px); }
@@ -1777,3 +1777,98 @@ dialog::backdrop { background: rgba(4, 5, 7, .66); }
   .route-svg.teken path { stroke-dashoffset: 0; }
   .route-svg.teken circle { opacity: 1; }
 }
+
+/* ===== Progressie ===== */
+.progressie { border-color: color-mix(in srgb, var(--blauw-2) 55%, var(--rand)); }
+.pg-lijst, .pg-records, .na-tips, .paklijst { list-style: none; margin: 0; padding: 0; }
+.progressie { padding: 14px; }
+.pg-boven { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.pg-kop { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.progressie .sectietitel { margin: 10px 0 6px; font-size: 10px; }
+.pg-lijst { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.pg-tegel { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; background: var(--kaart-2); min-width: 0; }
+.pg-naam { font-size: 12px; color: var(--tekst-2); font-weight: 600; }
+.pg-rij { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
+.pg-waarde { font-size: 20px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.pg-waarde small { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--tekst-2); }
+.pg-delta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+.pg-delta .ico { width: 14px; height: 14px; }
+.pg-delta.goed { color: #1F9D62; }
+.pg-delta.minder { color: var(--gemist); }
+.pg-delta.gelijk { color: var(--tekst-2); font-weight: 600; }
+.pg-balkjes { flex: none; display: flex; align-items: flex-end; gap: 2px; width: 36px; height: 22px; }
+.pg-balkjes i { flex: 1; border-radius: 2px; background: var(--tekst-3); opacity: .45; }
+.pg-balkjes i.nu { background: var(--blauw-2); opacity: 1; }
+.pg-balkjes i.leeg { opacity: .2; }
+.pg-records { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pg-records li { display: flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: color-mix(in srgb, #E3A21A 20%, transparent); font-size: 12px; font-weight: 700; }
+.pg-records .ico { width: 14px; height: 14px; }
+
+/* ===== Weer ===== */
+.weer { margin-top: 12px; }
+.weer-rij { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--tekst-2); }
+.weer-rij .ico { width: 34px; height: 34px; color: var(--accent); }
+.weer-rij strong { font-size: 28px; font-weight: 800; color: var(--tekst); white-space: nowrap; }
+.weer-rij strong small { font-size: 15px; color: var(--tekst-2); }
+.weer-advies { margin-top: 8px; font-size: 14px; font-weight: 600; }
+
+/* ===== Nabespreking en voorstel ===== */
+.na-oordeel { margin-top: 8px; font-size: 28px; font-weight: 900; letter-spacing: -.03em; line-height: 1.1; }
+#naRest { display: grid; gap: 14px; }
+#naRest .tegels { margin-top: 0; }
+#naRest .tegel-waarde { font-size: 19px; }
+.na-doel { font-size: 14px; font-weight: 700; }
+.na-vergelijk { display: flex; gap: 8px; font-size: 14px; }
+.na-vergelijk .ico { width: 18px; height: 18px; color: var(--accent); }
+.na-tips { display: grid; gap: 8px; }
+.na-tips li { padding: 12px 14px; border-radius: 12px; background: var(--kaart); border: 1px solid var(--rand); font-size: 14px; }
+.na-voorstel { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-kaart); border: 2px solid var(--blauw-2); }
+.na-week { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; }
+.na-week span { width: 100%; font-size: 13px; font-weight: 500; color: var(--tekst-2); }
+.vs-kop { display: flex; align-items: center; gap: 8px; font-size: 19px; }
+.vs-waarom { font-size: 14px; }
+.vs-knoppen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-banner { margin-bottom: 16px; }
+.verschoven { justify-content: space-between; margin-bottom: 12px; }
+
+/* ===== Race ===== */
+.race-raster { display: grid; gap: 16px; }
+.rd-held { position: relative; overflow: hidden; border-radius: var(--r-kaart); padding: 24px 20px 20px; }
+.rd-held .kunst { position: absolute; inset: 0; }
+.rd-inhoud { position: relative; }
+.rd-getal { font-size: 104px; font-weight: 900; letter-spacing: -.06em; line-height: .95; }
+.rd-eenheid { font-size: 20px; font-weight: 700; }
+.rd-inhoud .tb-spoor { margin-top: 24px; }
+.paklijst label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.paklijst input { width: 20px; height: 20px; accent-color: var(--blauw-2); }
+.paklijst input:checked + span { color: var(--tekst-3); text-decoration: line-through; }
+
+/* ===== Routekaart ===== */
+.kaart.routekaart.donker { background: #0E0F12; }
+.routekaart svg { display: block; width: 100%; max-height: 460px; margin-bottom: 12px; }
+.routekaart path { fill: none; stroke: #78A9FF; stroke-width: 2px; stroke-opacity: .45; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.routekaart path.laatste { stroke: #F4F4F2; stroke-opacity: 1; }
+
+@media (min-width: 960px) {
+  #view-race { max-width: 760px; margin: 0 auto; }
+}
+
+/* ===== Home: vandaag eerst ===== */
+.home-kop { padding-bottom: 12px; }
+.home-kop .kopbalk { height: 44px; }
+.home-kop .groet { margin-top: -30px; font-size: 14px; }
+.home-kop .naam { font-size: 28px; }
+.home-kop .doel-regel { margin-top: 6px; }
+.ha-volgende { display: grid; gap: 10px; align-content: start; }
+.ha-volgende .weer, .ha-volgende .wrap-banner { margin: 0; }
+.vandaag-regel { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+.vk-stappen { display: grid; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rand); font-size: 13px; }
+.vk-stappen > span { display: flex; justify-content: space-between; gap: 12px; }
+.vk-stappen em { font-style: normal; color: var(--tekst-2); text-align: right; }
+.volgende-kaart .rond-pijl { align-self: flex-start; }
+
+/* ===== Hartslagcalculator ===== */
+#hrCalc .velden { margin-top: 8px; }
+.hr-tabel { margin: 4px 0 0; }
+
+.home-kop .kop-kunst { opacity: .5; }
