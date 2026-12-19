@@ -45,14 +45,16 @@ function garminSom(onderdelen, soort) {
 // De snelle stukken van een intervaltraining, zonder opwarmen, herstel en uitlopen
 function garminActief(a) {
   // Met het FIT-bestand weten we precies welke stukken werkstukken waren (de lijst van Garmin telt soms verkeerd)
-  if (garminOnderdelen(a)) return garminIsWorkout(a) ? garminSom(garminOnderdelen(a), 'werk') : null;
+  if (garminIsWorkout(a)) return garminSom(garminOnderdelen(a), 'werk');
+  // Maakt het bestand geen onderscheid tussen de onderdelen, dan blijft de lijst van Garmin zelf de bron
+
   const s = (a.splits || []).find((x) => x.soort === 'INTERVAL_ACTIVE' && x.afstand > 0 && x.duur > 0);
   return s ? { aantal: s.aantal, afstand: s.afstand, duur: s.duur, tempo: s.duur / (s.afstand / 1000) } : null;
 }
 
 // De herstelstukken tussen de werkstukken, of null
 function garminHerstel(a) {
-  const o = garminOnderdelen(a);
+  const o = garminIsWorkout(a) ? garminOnderdelen(a) : null;
   if (o) {
     const afstand = o.filter((x) => x.soort === 'herstel').reduce((n, x) => n + x.afstand, 0);
     const duur = o.filter((x) => x.soort === 'herstel').reduce((n, x) => n + x.duur, 0);
@@ -159,11 +161,11 @@ const GARMIN_ANALYSE_VERSIE = 3;
 
 async function garminAnalyseer(instelling, a) {
   const r = await garminAanvraag(instelling, `/bestand?id=${encodeURIComponent(a.id)}`);
-  let bytes, punten, rondes;
+  let bytes, punten, rondes, gelezen;
   // Een afgebroken download is een verbindingsfout, geen onleesbaar bestand
   try { bytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { throw new Error('De verbinding met de Worker brak af.'); }
   try {
-    const gelezen = fitLees(await zipFit(bytes));
+    gelezen = fitLees(await zipFit(bytes));
     punten = gelezen.punten;
     rondes = fitOnderdelen(gelezen.rondes).map((x) => ({ soort: x.soort, afstand: Math.round(x.afstand), duur: Math.round(x.duur) }));
   } catch (e) {
@@ -177,6 +179,8 @@ async function garminAnalyseer(instelling, a) {
     if (t) uit[m] = Math.round(t * 10) / 10;
   }
   uit.route = fitRoute(punten);     // [[lat, lon], ...] of null zonder gps
+  uit.ruw = gelezen.rondes.slice(0, 60).map((r) => [r.intensiteit, Math.round(r.afstand), Math.round(r.duur)]); // voor de technische details
+  uit.rondeInfo = { n: gelezen.rondes.length, soorten: [...new Set(gelezen.rondes.map((r) => r.intensiteit))] }; // voor de uitleg als er geen onderdelen te onderscheiden zijn
   uit.rondes = rondes;              // onderdelen in volgorde: warmup, werk, herstel, ..., uitlopen
   uit.hr = fitHartslag(punten);     // seconden per hartslaghokje, of null
   return uit;
