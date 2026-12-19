@@ -1235,6 +1235,17 @@ const tempoRegel = (g) => (kmOngeldig(g.km)
   ? '<span class="tijd-fout">Dit is geen geldige tijd: minuten en seconden gaan tot 59.</span>'
   : tempo(g) ? `Gemiddeld tempo: <strong>${tempo(g)}</strong>` : '');
 
+// Wat de app uit Garmin leest, om te kunnen zien waarom onderdelen er wel of niet staan
+function techDetails(a) {
+  const ruw = a.beste && a.beste.ruw;
+  const typed = (a.splits || []).map((s) => `${esc(s.soort)}: ${s.aantal}× · ${Math.round(s.afstand)} m · ${Math.round(s.duur)} s`);
+  if (!ruw && !typed.length) return '';
+  const rondes = (ruw || []).map((r, i) => `ronde ${i + 1}: soort ${r[0]} · ${r[1]} m · ${r[2]} s`);
+  return `<details class="sub"><summary>Technische details</summary>
+    ${rondes.length ? `<p>Rondes in het bestand (soort 0 = actief, 1 = rust, 2 = opwarmen, 3 = uitlopen, 4 = herstel, 5 = interval):<br>${rondes.join('<br>')}</p>` : ''}
+    ${typed.length ? `<p>Lijst van Garmin:<br>${typed.join('<br>')}</p>` : ''}</details>`;
+}
+
 // Details van de gekoppelde Garmin-loop: snelste stukken en, bij een interval, de onderdelen
 function garminBlok(x, g) {
   const a = garminGekoppeld(x.id);
@@ -1267,11 +1278,24 @@ function garminBlok(x, g) {
   if (km5 > 0) rijen.push(rij('Snelste 5 km', `${tempoTekst(km5 / 5)} /km`, klok(km5)));
   if (km10 > 0) rijen.push(rij('Snelste 10 km', `${tempoTekst(km10 / 10)} /km`, klok(km10)));
   if (a.hr > 0) rijen.push(rij('Gemiddelde hartslag', '', `${Math.round(a.hr)} <small>slagen/min</small>`));
+  // Uitleg bij de onderdelen: waarom staan ze er niet (nog niet uitgelezen, of het bestand maakt geen onderscheid)?
+  let onderdeelTekst = '';
+  if (!onderdelen && a.afstand >= 1000) {
+    const info = a.beste && a.beste.v >= GARMIN_ANALYSE_VERSIE ? a.beste.rondeInfo : null;
+    const fout = staat.garmin && staat.garmin.analyseFout;
+    onderdeelTekst = garminAnalyseBezig ? 'De onderdelen van deze loop worden uitgelezen…'
+      : fout ? `De onderdelen konden niet worden uitgelezen: ${esc(fout)}`
+      : info ? `Het bestand van Garmin heeft ${info.n} ${info.n === 1 ? 'ronde' : 'rondes'} zonder onderscheid tussen warming-up, werkstuk en herstel. Loop je dit als workout op je horloge, dan staan de onderdelen hier in volgorde.`
+      : 'De onderdelen van deze loop zijn nog niet uitgelezen.';
+  }
   return `<div class="garmin-blok">
     <h4 class="label">${ico('zap')}Van Garmin · ${esc(a.naam || 'Loop')}</h4>
     <ul class="records">${rijen.join('')}</ul>
     ${garminRoute(a) ? `<h4 class="label route-titel">${ico('route')}Jouw route</h4><div class="route-blok">${routeSvg(garminRoute(a))}</div>` : ''}
     ${hrBlok(a)}
+    ${onderdeelTekst ? `<p class="sub">${onderdeelTekst}</p>` : ''}
+    ${techDetails(a)}
+    <button class="knop" type="button" data-garminopnieuw="${a.id}"${garminAnalyseBezig ? ' disabled' : ''}>Onderdelen opnieuw uitlezen</button>
     <p class="sub">${eigen ? 'Je hebt zelf km of tijd ingevuld, dus de statistieken gebruiken jouw cijfers. Maak beide velden leeg om weer die van Garmin te gebruiken.' : 'Km en tijd zijn ingevuld vanuit Garmin. Pas je iets aan, dan gebruikt de app jouw cijfers.'}</p>
   </div>`;
 }
@@ -1668,10 +1692,22 @@ document.documentElement.addEventListener('mouseleave', scrubStop);
 /* ---------- Bediening (één centrale klik-afhandeling) ---------- */
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-voorstel],[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek]');
+  const el = e.target.closest('[data-voorstel],[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek],[data-garminopnieuw]');
   if (!el || !schema) return;
   const d = el.dataset;
 
+  if (d.garminopnieuw) {
+    // Opnieuw uit het FIT-bestand lezen (bijv. als de onderdelen er niet staan)
+    const g = staat.garmin;
+    if (!g) return;
+    if (g.beste) delete g.beste[d.garminopnieuw];
+    if (g.acts && g.acts[d.garminopnieuw]) delete g.acts[d.garminopnieuw].beste;
+    garminAnalyseMislukt.delete(d.garminopnieuw);
+    bewaar();
+    garminAnalyse();
+    teken();
+    return;
+  }
   if (d.voorstel) return voorstelKeuze(d.voorstel);
   if (d.check) return wisselKlaar(d.check);
   if (d.open) { if ($('uitleg').open) $('uitleg').close(); return openDetail(d.open); }
