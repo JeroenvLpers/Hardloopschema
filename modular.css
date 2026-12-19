@@ -1,0 +1,119 @@
+/* =====================================================================
+   Hardloopschema – Modular
+   Tweede vormgeving (naast de klassieke): licht en ruimtelijk, monochroom met rood
+   als enige accent, witte kaarten met een zachte schaduw, donkere featurekaarten.
+   Wordt actief met data-ontwerp="modular" op <html> (kies je bij Instellingen › Vormgeving).
+   Het eerste deel (".lade") geldt voor BEIDE ontwerpen: de instellingen zien er altijd hetzelfde uit.
+   ===================================================================== */
+
+/* ---------- Instellingen: voor beide ontwerpen ---------- */
+.lade {
+  --bg: #F2F2F0; --bg-2: #F2F2F0; --kaart: #FFFFFF; --kaart-2: #E9E9E7;
+  --tekst: #171717; --tekst-2: #737373; --tekst-3: #8A8A8A; --rand: #E2E2E0; --op-tekst: #FFFFFF;
+  --blauw: #E53935; --blauw-2: #E53935; --accent: #D32F2F;
+  --seg-bg: #E6E6E4; --seg-actief: #191919; --seg-actief-tekst: #FFFFFF; --seg-actief-rand: transparent;
+  --gemist: #B3261E;
+  color: var(--tekst);
+}
+:root:not([data-theme]) .lade {
+  --bg: #121212; --bg-2: #121212; --kaart: #1E1E1E; --kaart-2: #2A2A2A;
+  --tekst: #F2F2F0; --tekst-2: #A0A0A0; --tekst-3: #7A7A7A; --rand: #2E2E2E; --op-tekst: #171717;
+  --blauw: #E53935; --blauw-2: #E53935; --accent: #FF6B66;
+  --seg-bg: #262626; --seg-actief: #F2F2F0; --seg-actief-tekst: #171717;
+}
+.lade-binnen { background: var(--bg); border-left: 0; padding-left: 16px; padding-right: 16px; gap: 0; }
+.lade-kop { margin-right: -10px; }
+.lade-binnen .profiel .avatar { background: #191919; color: #fff; }
+.lade-titel { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
+.lade-nav { padding: 8px 0 4px; border-bottom: 0; }
+.lade-nav a { border-radius: 14px; min-height: 48px; }
+.lade-nav a[aria-current="page"] { background: #191919; color: #fff; box-shadow: 0 3px 7px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.16); }
+:root:not([data-theme]) .lade-nav a[aria-current="page"] { background: #F2F2F0; color: #171717; }
+.lade-sectie {
+  background: var(--kaart); border: 0; border-radius: 16px; padding: 16px; margin-top: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06); gap: 10px;
+}
+.lade-sectie .label { font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--tekst); gap: 10px; }
+.lade-sectie .label .ico { width: 20px; height: 20px; }
+.lade-sectie .veld { background: var(--bg); border-color: var(--rand); border-radius: 12px; }
+.lade-sectie .knop { border-radius: 14px; }
+.lade .segment { background: var(--seg-bg); border: 0; box-shadow: inset 0 2px 4px rgba(0,0,0,.09), inset 0 -1px 0 rgba(255,255,255,.6); padding: 5px; gap: 5px; }
+.lade .segment button { background: linear-gradient(#fff, #F3F3F1); color: #171717; box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 2px 5px rgba(0,0,0,.06), inset 0 1px 0 #fff; }
+.lade .segment button[aria-selected="true"] { background: linear-gradient(#303030, #151515); color: #fff; box-shadow: 0 3px 7px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.18); }
+:root:not([data-theme]) .lade .segment { box-shadow: inset 0 2px 4px rgba(0,0,0,.4); }
+:root:not([data-theme]) .lade .segment button { background: linear-gradient(#3A3A3A, #2C2C2C); color: #F2F2F0; box-shadow: 0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+:root:not([data-theme]) .lade .segment button[aria-selected="true"] { background: linear-gradient(#FFFFFF, #E6E6E4); color: #171717; }
+.lade .segment + .label, .lade .label + .segment { margin-top: 2px; }
+.lade-sub-label { font-size: 12px; font-weight: 600; color: var(--tekst-2); margin-top: 6px; }
+
+/* ---------- Modular: alleen als gekozen ---------- */
+html[data-ontwerp="modular"] {
+  --bg: #121212; --bg-2: #1A1A1A; --kaart: #1E1E1E; --kaart-2: #2A2A2A;
+  --tekst: #F2F2F0; --tekst-2: #A0A0A0; --tekst-3: #7A7A7A; --rand: #2E2E2E; --op-tekst: #171717;
+  --blauw: #E53935; --blauw-2: #E53935; --marine: #F2F2F0; --lichtblauw: #FF6B66;
+  --accent: #FF6B66; --gemist: #E57373;
+  --seg-bg: #262626; --seg-actief: #F2F2F0; --seg-actief-tekst: #171717; --seg-actief-rand: transparent;
+  --berg-ver: #2A2A2A; --berg-mid: #222; --berg-dicht: #181818; --berg-rand: #8A8A8A; --mist: #121212;
+  --r-kaart: 16px;
+}
+html[data-ontwerp="modular"][data-theme="licht"] {
+  --bg: #F2F2F0; --bg-2: #FFFFFF; --kaart: #FFFFFF; --kaart-2: #E9E9E7;
+  --tekst: #171717; --tekst-2: #737373; --tekst-3: #8A8A8A; --rand: #E2E2E0; --op-tekst: #FFFFFF;
+  --marine: #191919; --accent: #D32F2F; --gemist: #B3261E;
+  --seg-bg: #E6E6E4; --seg-actief: #191919; --seg-actief-tekst: #FFFFFF;
+  --berg-ver: #E2E2E0; --berg-mid: #D2D2D0; --berg-dicht: #B8B8B8; --berg-rand: #FFFFFF; --mist: #F2F2F0;
+}
+/* Donkere featurekaarten: bijna zwart, geen blauwe verloop */
+html[data-ontwerp="modular"] .donker { background: #191919; --overlay: #191919; --accent: #FF6B66; --mist: #191919; --berg-ver: #2C2C2C; --berg-mid: #242424; --berg-dicht: #1B1B1B; --berg-rand: #8A8A8A; }
+html[data-ontwerp="modular"] .donker.blauw { background: #191919; --overlay: #191919; --mist: #191919; --berg-ver: #2C2C2C; --berg-mid: #242424; --berg-dicht: #1B1B1B; --berg-rand: #8A8A8A; }
+html[data-ontwerp="modular"] .kaart.routekaart.donker { background: #191919; }
+html[data-ontwerp="modular"] .routekaart path { stroke: #BDBDBD; }
+
+/* Kaarten: wit, geen rand, zachte schaduw */
+html[data-ontwerp="modular"] .kaart:not(.donker) { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+html[data-ontwerp="modular"][data-theme="licht"] .kaart:not(.donker) { box-shadow: 0 1px 3px rgba(0,0,0,.07), 0 4px 12px rgba(0,0,0,.03); }
+html[data-ontwerp="modular"] .kaart:active, html[data-ontwerp="modular"] .volgende-kaart:active { transform: scale(.985); }
+html[data-ontwerp="modular"] .kaart { transition: transform .15s; }
+
+/* Koppen: geen berglandschap, wel een zachte diagonale vorm */
+html[data-ontwerp="modular"] .kop-kunst { display: none; }
+html[data-ontwerp="modular"] .home-kop::before, html[data-ontwerp="modular"] .paginakop::before {
+  content: ""; position: absolute; z-index: -1; top: 0; right: 0; width: 56%; height: 100%;
+  background: var(--kaart-2); opacity: .55; clip-path: polygon(40% 0, 100% 0, 100% 100%);
+}
+html[data-ontwerp="modular"] .naam { font-size: 34px; font-weight: 800; letter-spacing: -.02em; }
+html[data-ontwerp="modular"] .groet { font-size: 17px; margin-top: 12px; }
+html[data-ontwerp="modular"] .paginakop h1, html[data-ontwerp="modular"] .home-kop h1 { letter-spacing: -.02em; }
+html[data-ontwerp="modular"] .voet-kunst { display: none; }
+
+/* Tabs / gesegmenteerde knoppen: licht 3D met zachte schaduw */
+html[data-ontwerp="modular"] .segment { background: var(--seg-bg); border: 0; padding: 5px; gap: 5px; box-shadow: inset 0 2px 4px rgba(0,0,0,.09), inset 0 -1px 0 rgba(255,255,255,.6); }
+html[data-ontwerp="modular"] .segment button { background: linear-gradient(#fff, #F3F3F1); color: #171717; box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 2px 5px rgba(0,0,0,.06), inset 0 1px 0 #fff; }
+html[data-ontwerp="modular"] .segment button[aria-selected="true"] { background: linear-gradient(#303030, #151515); color: #fff; box-shadow: 0 3px 7px rgba(0,0,0,.3), 0 1px 2px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.18); }
+html[data-ontwerp="modular"] .segment button:active { transform: translateY(1px) scale(.98); }
+html[data-ontwerp="modular"]:not([data-theme]) .segment { box-shadow: inset 0 2px 4px rgba(0,0,0,.4); }
+html[data-ontwerp="modular"]:not([data-theme]) .segment button { background: linear-gradient(#3A3A3A, #2C2C2C); color: #F2F2F0; box-shadow: 0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+html[data-ontwerp="modular"]:not([data-theme]) .segment button[aria-selected="true"] { background: linear-gradient(#FFFFFF, #E6E6E4); color: #171717; }
+
+/* Navigatie onderaan: wit, dunne lijn, actief rood met verhoogd icoon */
+html[data-ontwerp="modular"] .nav { background: var(--bg-2); border-top: 1px solid var(--rand); box-shadow: 0 -3px 10px rgba(0,0,0,.05); }
+html[data-ontwerp="modular"] .nav-item { color: var(--tekst-2); font-weight: 500; }
+html[data-ontwerp="modular"] .nav-item[aria-current="page"] { color: #E53935; font-weight: 600; }
+html[data-ontwerp="modular"] .nav-item[aria-current="page"]::before { display: none; }
+html[data-ontwerp="modular"] .nav-item[aria-current="page"] .ico { background: var(--kaart); border-radius: 12px; padding: 5px; width: 32px; height: 32px; margin: -5px 0 -3px; box-shadow: 0 2px 6px rgba(229,57,53,.25), 0 1px 2px rgba(0,0,0,.12); }
+
+/* Knoppen en accenten: rood in plaats van blauw */
+html[data-ontwerp="modular"] .knop.primair { background: #E53935; border-color: #E53935; color: #fff; }
+html[data-ontwerp="modular"] .lg-lijn { stroke: #E53935; }
+html[data-ontwerp="modular"] .lg-punt { border-color: #E53935; box-shadow: 0 0 0 6px rgba(229,57,53,.22); }
+html[data-ontwerp="modular"] .toast-ico, html[data-ontwerp="modular"] .badge.behaald .badge-ico { background: #E53935; }
+html[data-ontwerp="modular"] .burst i { background: #FF6B66; }
+html[data-ontwerp="modular"] .verdeling li:nth-child(n) .vd-balk span { background: #E53935; }
+html[data-ontwerp="modular"] .verdeling li:nth-child(1) .vd-balk span { background: #B8B8B8; }
+html[data-ontwerp="modular"] .verdeling li:nth-child(2) .vd-balk span { background: #8A8A8A; }
+html[data-ontwerp="modular"] .verdeling li:nth-child(3) .vd-balk span { background: #5A5A5A; }
+html[data-ontwerp="modular"] :focus-visible { outline-color: #E53935; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ontwerp="modular"] .kaart { transition: none; }
+}

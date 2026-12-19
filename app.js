@@ -1912,10 +1912,16 @@ function zetThema() {
   const licht = staat.thema !== 'donker';
   if (licht) document.documentElement.dataset.theme = 'licht';
   else delete document.documentElement.dataset.theme;
-  document.querySelector('meta[name="theme-color"]').content = licht ? '#E6E7E9' : '#101114';
+  // Ontwerp: 'modular' of (standaard) klassiek
+  if (staat.ontwerp === 'modular') document.documentElement.dataset.ontwerp = 'modular';
+  else delete document.documentElement.dataset.ontwerp;
+  const modular = staat.ontwerp === 'modular';
+  document.querySelector('meta[name="theme-color"]').content = modular ? (licht ? '#F2F2F0' : '#121212') : (licht ? '#E6E7E9' : '#101114');
 }
 
 function tekenThemaKeuze() {
+  document.querySelectorAll('[data-ontwerp]').forEach((b) =>
+    b.setAttribute('aria-selected', String(b.dataset.ontwerp === (staat.ontwerp === 'modular' ? 'modular' : 'klassiek'))));
   document.querySelectorAll('[data-thema]').forEach((b) =>
     b.setAttribute('aria-selected', String(b.dataset.thema === (staat.thema === 'donker' ? 'donker' : 'licht'))));
 }
@@ -1924,6 +1930,15 @@ $('themaKeuze').addEventListener('click', (e) => {
   const knop = e.target.closest('[data-thema]');
   if (!knop) return;
   staat.thema = knop.dataset.thema === 'donker' ? 'donker' : null;
+  bewaar();
+  zetThema();
+  tekenThemaKeuze();
+});
+
+$('ontwerpKeuze').addEventListener('click', (e) => {
+  const knop = e.target.closest('[data-ontwerp]');
+  if (!knop) return;
+  staat.ontwerp = knop.dataset.ontwerp === 'modular' ? 'modular' : null;
   bewaar();
   zetThema();
   tekenThemaKeuze();
