@@ -142,9 +142,32 @@ function progressieKaart() {
 
 let naId = null;
 
+/*
+ * Warming-up en uitlopen zijn vaak korter dan het schema (of het uitlopen is wandelen zonder tracking).
+ * Dat is geen te korte training: bij een training met opwarmen of afkoelen telt de kern (de werkstukken).
+ * kernKm geeft { kern, rand } in km: de geplande afstand van de werkstukken en van opwarmen + afkoelen samen.
+ */
+const RAND_STAP = /opwarm|warming|afkoel|uitloop|cooldown/i;
+function kernKm(t) {
+  const rand = som(t.stappen.filter((s) => RAND_STAP.test(s.titel)), (s) => stapInfo(s, t.rustigTempo).afstand);
+  return { kern: Math.max(0, t.km - rand), rand };
+}
+
+// Is er genoeg gelopen voor deze training? Voor een training met opwarmen en afkoelen: zijn de werkstukken gedaan?
+function genoegGelopen(x) {
+  const k = invoerKm(x);
+  if (!(k > 0)) return false;
+  if (k >= x.t.km * 0.9) return true;
+  const { kern, rand } = kernKm(x.t);
+  if (!rand || !kern) return false;                       // geen opwarmen of afkoelen in het schema: het hele stuk telt
+  const a = garminAct(x.id), w = a && garminActief(a);
+  if (w) return w.afstand / 1000 >= kern * 0.9;           // met Garmin: de werkstukken zelf
+  return k >= kern + rand * 0.4;                          // zonder: minstens de kern plus een deel van opwarmen en afkoelen
+}
+
 function oordeelVan(x) {
   if (!(invoerKm(x) > 0 && loopSec(x) > 0)) return 'Training afgerond';
-  if (invoerKm(x) < x.t.km * 0.9) return 'Korter dan gepland, maar je ging';
+  if (invoerKm(x) < x.t.km * 0.9) return genoegGelopen(x) ? 'Werkstukken gedaan' : 'Korter dan gepland, maar je ging';
   const v = doelVerschil(x);
   if (v) return Math.abs(v.d) <= 8 ? 'Precies op doel' : v.d < 0 ? 'Sneller dan gepland' : 'Iets onder je doeltempo';
   return 'Lekker gelopen';
@@ -169,7 +192,10 @@ function analyseVan(x) {
     const balken = h ? hrZoneVerdeling([h]) : '';
     return balken ? `<h3 class="sectietitel">Tijd per hartslagzone</h3>${balken}` : '';
   };
-  if (k > 0 && k < x.t.km * 0.9) tips.push(`Je liep ${km(k)} van de geplande ${km(x.t.km)}. Haal dat niet in, volg gewoon het schema.`);
+  if (k > 0 && k < x.t.km * 0.9) {
+    if (genoegGelopen(x)) tips.push(`Je opwarmen en uitlopen waren korter dan gepland (${km(k)} van ${km(x.t.km)}), maar de kern van de training zit erin. Zorg wel dat je goed warm bent voor de werkstukken.`);
+    else tips.push(`Je liep ${km(k)} van de geplande ${km(x.t.km)}. Haal dat niet in, volg gewoon het schema.`);
+  }
 
   if (soort === 'interval' || soort === 'tempo') {
     const werkStap = x.t.stappen.map((st) => ({ st, i: stapInfo(st, x.t.rustigTempo) })).filter((e) => e.i.expliciet);
@@ -179,11 +205,18 @@ function analyseVan(x) {
     const werk = a && garminActief(a);
     const hard = hrAandeel(a, 4, 5);
     if (werk) {
-      const herstel = (a.splits || []).find((sp) => sp.soort === 'INTERVAL_RECOVERY' && sp.afstand > 0 && sp.duur > 0);
+      const herstel = garminHerstel(a);
+      const onderdeel = (soort, titel, label) => {
+        const o = garminOnderdelen(a), som2 = o && garminSom(o, soort);
+        const gepland = som(x.t.stappen.filter((s) => titel.test(s.titel)), (s) => stapInfo(s, x.t.rustigTempo).afstand);
+        return som2 && gepland ? rij(label, `gepland ${km(gepland)}`, km(som2.afstand / 1000)) : '';
+      };
       cijfers = `<h3 class="sectietitel">Je werkstukken</h3><ul class="records">
         ${rij('Tempo', doel ? `doel ${tempoTekst(doel)} /km` : '', `${tempoTekst(werk.tempo)} /km`)}
         ${rij('Gelopen', `gepland ${esc(gepland)}`, `${werk.aantal}× · ${km(werk.afstand / 1000)}`)}
-        ${herstel ? rij('Herstel', 'tussen de werkstukken', `${tempoTekst(herstel.duur / (herstel.afstand / 1000))} /km`) : ''}
+        ${herstel ? rij('Herstel', 'tussen de werkstukken', herstel.afstand >= 100 ? `${tempoTekst(herstel.tempo)} /km` : klok(herstel.duur)) : ''}
+        ${onderdeel('warmup', /opwarm|warming/i, 'Warming-up')}
+        ${onderdeel('uitlopen', /afkoel|uitloop|cooldown/i, 'Uitlopen')}
         ${hard !== null ? rij('Tijd in zone 4–5', 'van de hele training', `${Math.round(hard)}%`) : ''}
       </ul>`;
       const herhaal = werkStap.map((e) => e.st.titel.match(/^(\d+)\s*[×x]/)).find(Boolean);

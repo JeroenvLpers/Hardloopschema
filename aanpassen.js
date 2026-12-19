@@ -55,7 +55,7 @@ function doelVerschil(x) {
   const k = invoerKm(x), s = loopSec(x);
   const est = geschatteTijd(x.t);
   const geplandKm = som(info, (i) => i.afstand);
-  if (!(k > 0 && s > 0 && est && geplandKm) || k < x.t.km * 0.8) return null;
+  if (!(k > 0 && s > 0 && est && geplandKm) || (k < x.t.km * 0.8 && !genoegGelopen(x))) return null;
   const doel = est / geplandKm, gelopen = s / k;
   const d = gelopen - doel;
   return Math.abs(d) <= 90 ? { d, doel, gelopen, werk: false } : null; // grotere verschillen zijn vrijwel zeker een tikfout

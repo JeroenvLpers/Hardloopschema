@@ -1243,11 +1243,24 @@ function garminBlok(x, g) {
   const rij = (label, sub, waarde) => `<li><span class="rc-tekst"><span class="rc-label">${label}</span>${sub ? `<span class="rc-sub">${sub}</span>` : ''}</span><strong class="rc-waarde">${waarde}</strong></li>`;
   const rijen = [];
   const afstand = (m) => (m < 1000 ? `${Math.round(m)} m` : km(m / 1000));
-  const w = garminActief(a);
-  if (w) rijen.push(rij('Werkstukken', `${w.aantal}× · samen ${afstand(w.afstand)}`, `${tempoTekst(w.tempo)} /km`));
-  for (const s of a.splits || []) {
-    if (s.soort === 'INTERVAL_ACTIVE' || !GARMIN_SPLITS[s.soort] || !(s.afstand > 0 && s.duur > 0)) continue;
-    rijen.push(rij(GARMIN_SPLITS[s.soort], `${s.aantal}× · samen ${afstand(s.afstand)}`, `${tempoTekst(s.duur / (s.afstand / 1000))} /km`));
+  const onderdelen = garminIsWorkout(a) ? garminOnderdelen(a) : null;
+  if (onderdelen) {
+    // Een workout: de onderdelen in de volgorde waarin je ze liep (warming-up, werkstuk, herstel, werkstuk, ..., uitlopen)
+    const aantalWerk = onderdelen.filter((o) => o.soort === 'werk').length;
+    const NAAM = { warmup: 'Warming-up', herstel: 'Herstel', uitlopen: 'Uitlopen', overig: 'Overig' };
+    let nr = 0;
+    for (const o of onderdelen) {
+      const naam = o.soort === 'werk' ? (aantalWerk > 1 ? `Werkstuk ${++nr}` : 'Werkstuk') : NAAM[o.soort];
+      const tempoStuk = o.afstand >= 100 && o.duur > 0;
+      rijen.push(rij(naam, `${afstand(o.afstand)} · ${klok(o.duur)}`, tempoStuk ? `${tempoTekst(o.duur / (o.afstand / 1000))} /km` : klok(o.duur)));
+    }
+  } else {
+    const w = garminActief(a);
+    if (w) rijen.push(rij('Werkstukken', `${w.aantal}× · samen ${afstand(w.afstand)}`, `${tempoTekst(w.tempo)} /km`));
+    for (const s of a.splits || []) {
+      if (s.soort === 'INTERVAL_ACTIVE' || !GARMIN_SPLITS[s.soort] || !(s.afstand > 0 && s.duur > 0)) continue;
+      rijen.push(rij(GARMIN_SPLITS[s.soort], `${s.aantal}× · samen ${afstand(s.afstand)}`, `${tempoTekst(s.duur / (s.afstand / 1000))} /km`));
+    }
   }
   const km1 = garminBeste(a, 1000), km5 = garminBeste(a, 5000), km10 = garminBeste(a, 10000);
   if (km1 > 0) rijen.push(rij('Snelste kilometer', '', `${tempoTekst(km1)} /km`));

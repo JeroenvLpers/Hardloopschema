@@ -11,6 +11,8 @@
  * "data" (de waarden zelf). Voor ons tellen twee soorten berichten:
  *   record (20)  tijd (veld 253, seconden) en afgelegde afstand (veld 5, in 1/100 m), meestal elke seconde
  *   event  (21)  timer gestart of gestopt, zodat pauzes niet meetellen als looptijd
+ *   lap    (19)  een ronde; bij een workout is dat één onderdeel (opwarmen, werkstuk, herstel, uitlopen),
+ *                met afstand, tijd en soort ('intensity'). Daaruit komt de volgorde waarin je het gelopen hebt.
  */
 
 // ---------- Zip: het .fit-bestand eruit halen ----------
@@ -52,8 +54,10 @@ async function zipFit(bytes) {
 
 // ---------- FIT: tijd en afstand per meetpunt ----------
 
-// Geeft [{ t: seconden looptijd (zonder pauzes), d: meters }], oplopend in afstand.
-function fitPunten(bytes) {
+// Geeft { punten, rondes }:
+//   punten: [{ t: seconden looptijd (zonder pauzes), d: meters, ... }], oplopend in afstand
+//   rondes: [{ intensiteit, afstand (m), duur (s) }] in de volgorde waarin je ze liep
+function fitLees(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const kopLen = v.getUint8(0);
   if (bytes.length < 14 || kopLen < 12 || String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) !== '.FIT') {
@@ -62,6 +66,7 @@ function fitPunten(bytes) {
   const eind = Math.min(bytes.length, kopLen + v.getUint32(4, true));
   const defs = {};
   const punten = [];
+  const rondes = [];
   let p = kopLen;
   let tsRef = 0;          // laatst gelezen tijdstempel (voor de verkorte tijdstempels)
   let stopTs = null;      // tijdstip waarop de timer stopte, tot hij weer start
@@ -136,10 +141,39 @@ function fitPunten(bytes) {
         const hr = fHr ? bytes[p + fHr.off] : 0;
         punten.push({ t: ts - pauze, d: vorige && m < vorige.d ? vorige.d : m, lat, lon, hr: hr > 0 && hr < 255 ? hr : 0 });
       }
+    } else if (d.globaal === 19) {                 // lap: een ronde of onderdeel van de workout
+      const f32 = (k) => d.velden.find((f) => f.nr === k && f.len === 4);
+      const fAfst = f32(9), fTijd = f32(8) || f32(7);
+      const fInt = d.velden.find((f) => f.nr === 23 && f.len === 1);
+      const m = fAfst ? lees(fAfst) : null, ms = fTijd ? lees(fTijd) : null;
+      const code = fInt ? bytes[p + fInt.off] : 0;
+      if (m != null || ms != null) rondes.push({ intensiteit: code === 255 ? 0 : code, afstand: (m || 0) / 100, duur: (ms || 0) / 1000 });
     }
     p += d.len;
   }
-  return punten;
+  return { punten, rondes };
+}
+
+function fitPunten(bytes) { return fitLees(bytes).punten; }
+
+// Soort van een onderdeel volgens het horloge (intensity in het FIT-bestand)
+const FIT_INTENSITEIT = { 0: 'werk', 5: 'werk', 1: 'herstel', 4: 'herstel', 2: 'warmup', 3: 'uitlopen' };
+
+/*
+ * De rondes samenvoegen tot onderdelen: opeenvolgende rondes van dezelfde soort worden één onderdeel
+ * (zo is een duurloop met kilometerrondes gewoon één werkstuk). Geeft [{ soort, afstand (m), duur (s) }]
+ * met soort 'warmup', 'werk', 'herstel', 'uitlopen' of 'overig', in de volgorde van de loop.
+ */
+function fitOnderdelen(rondes) {
+  const uit = [];
+  for (const r of rondes) {
+    if (!(r.afstand > 0 || r.duur > 0)) continue;
+    const soort = FIT_INTENSITEIT[r.intensiteit] || 'overig';
+    const laatste = uit[uit.length - 1];
+    if (laatste && laatste.soort === soort) { laatste.afstand += r.afstand; laatste.duur += r.duur; }
+    else uit.push({ soort, afstand: r.afstand, duur: r.duur });
+  }
+  return uit;
 }
 
 // ---------- Het snelste stuk van een bepaalde lengte ----------
@@ -235,4 +269,4 @@ function fitHartslag(punten) {
   return totaal >= 60 ? hist.map(Math.round) : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { zipFit, fitPunten, fitBesteTijd, fitRoute, fitHartslag };
+if (typeof module !== 'undefined') module.exports = { zipFit, fitLees, fitOnderdelen, fitPunten, fitBesteTijd, fitRoute, fitHartslag };

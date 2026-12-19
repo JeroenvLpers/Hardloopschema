@@ -9,7 +9,8 @@
  *   { id, naam, start: 'JJJJ-MM-DD uu:mm:ss', type: 'running', afstand (m), duur (s),
  *     snelste1000 / snelste1609 / snelste5000 (s), splits: [{ soort, aantal, afstand (m), duur (s), snelheid }] }
  * Na het uitlezen van het FIT-bestand (fit.js) komt er ook bij:
- *     beste: { '1000': s, '5000': s, '10000': s }
+ *     beste: { '1000': s, '5000': s, '10000': s, rondes: [{ soort, afstand (m), duur (s) }] }
+ * 'rondes' zijn de onderdelen van de loop in de volgorde waarin je ze liep: warmup, werk, herstel, werk, ..., uitlopen.
  */
 
 const GARMIN_SPLITS = {
@@ -27,9 +28,37 @@ const garminDag = (a) => dagNr(a.start.slice(0, 10));
 // Gemiddeld tempo van de hele loop in seconden per km
 const garminGemTempo = (a) => a.duur / (a.afstand / 1000);
 
+// De onderdelen van de loop in de volgorde waarin je ze liep (uit het FIT-bestand), of null zolang dat niet is uitgelezen
+const garminOnderdelen = (a) => (a && a.beste && Array.isArray(a.beste.rondes) && a.beste.rondes.length ? a.beste.rondes : null);
+
+// Is dit een workout met onderdelen (opwarmen, herstel, uitlopen) en niet gewoon één doorlopende loop?
+const garminIsWorkout = (a) => { const o = garminOnderdelen(a); return !!o && o.some((x) => x.soort !== 'werk'); };
+
+// Samengevoegde onderdelen van één soort: { aantal, afstand (m), duur (s), tempo (s/km) } of null
+function garminSom(onderdelen, soort) {
+  const lijst = onderdelen.filter((x) => x.soort === soort && x.afstand > 0 && x.duur > 0);
+  if (!lijst.length) return null;
+  const afstand = lijst.reduce((n, x) => n + x.afstand, 0), duur = lijst.reduce((n, x) => n + x.duur, 0);
+  return { aantal: lijst.length, afstand, duur, tempo: duur / (afstand / 1000) };
+}
+
 // De snelle stukken van een intervaltraining, zonder opwarmen, herstel en uitlopen
 function garminActief(a) {
+  // Met het FIT-bestand weten we precies welke stukken werkstukken waren (de lijst van Garmin telt soms verkeerd)
+  if (garminOnderdelen(a)) return garminIsWorkout(a) ? garminSom(garminOnderdelen(a), 'werk') : null;
   const s = (a.splits || []).find((x) => x.soort === 'INTERVAL_ACTIVE' && x.afstand > 0 && x.duur > 0);
+  return s ? { aantal: s.aantal, afstand: s.afstand, duur: s.duur, tempo: s.duur / (s.afstand / 1000) } : null;
+}
+
+// De herstelstukken tussen de werkstukken, of null
+function garminHerstel(a) {
+  const o = garminOnderdelen(a);
+  if (o) {
+    const afstand = o.filter((x) => x.soort === 'herstel').reduce((n, x) => n + x.afstand, 0);
+    const duur = o.filter((x) => x.soort === 'herstel').reduce((n, x) => n + x.duur, 0);
+    return duur > 0 ? { aantal: o.filter((x) => x.soort === 'herstel').length, afstand, duur, tempo: afstand > 0 ? duur / (afstand / 1000) : 0 } : null;
+  }
+  const s = (a.splits || []).find((x) => x.soort === 'INTERVAL_RECOVERY' && x.afstand > 0 && x.duur > 0);
   return s ? { aantal: s.aantal, afstand: s.afstand, duur: s.duur, tempo: s.duur / (s.afstand / 1000) } : null;
 }
 
@@ -126,15 +155,17 @@ async function garminHaal(instelling, van, tot) {
  */
 const GARMIN_AFSTANDEN = [1000, 5000, 10000];
 // Verhoog dit getal als er iets nieuws uit het FIT-bestand komt: lopen met een oudere uitkomst worden dan opnieuw uitgelezen
-const GARMIN_ANALYSE_VERSIE = 2;
+const GARMIN_ANALYSE_VERSIE = 3;
 
 async function garminAnalyseer(instelling, a) {
   const r = await garminAanvraag(instelling, `/bestand?id=${encodeURIComponent(a.id)}`);
-  let bytes, punten;
+  let bytes, punten, rondes;
   // Een afgebroken download is een verbindingsfout, geen onleesbaar bestand
   try { bytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { throw new Error('De verbinding met de Worker brak af.'); }
   try {
-    punten = fitPunten(await zipFit(bytes));
+    const gelezen = fitLees(await zipFit(bytes));
+    punten = gelezen.punten;
+    rondes = fitOnderdelen(gelezen.rondes).map((x) => ({ soort: x.soort, afstand: Math.round(x.afstand), duur: Math.round(x.duur) }));
   } catch (e) {
     const fout = new Error(`Het bestand van Garmin is niet te lezen (${e.message})`);
     fout.bestand = true; // alleen deze loop is mislukt, de verbinding zelf werkt
@@ -146,6 +177,7 @@ async function garminAnalyseer(instelling, a) {
     if (t) uit[m] = Math.round(t * 10) / 10;
   }
   uit.route = fitRoute(punten);     // [[lat, lon], ...] of null zonder gps
+  uit.rondes = rondes;              // onderdelen in volgorde: warmup, werk, herstel, ..., uitlopen
   uit.hr = fitHartslag(punten);     // seconden per hartslaghokje, of null
   return uit;
 }
