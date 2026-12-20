@@ -1354,7 +1354,12 @@ function zetNavigatie() {
   const onderdeel = ONDERDEEL[ui.pagina];
   document.querySelector('.nav').hidden = onderdeel === 'start'; // de voorpagina heeft zelf de tegels
   document.body.classList.toggle('startpagina', onderdeel === 'start');
-  document.querySelectorAll('.nav [data-onderdeel]').forEach((el) => { el.hidden = el.dataset.onderdeel !== onderdeel; });
+  // Modular: onderaan altijd dezelfde vijf onderdelen; de krachttabs staan dan bovenaan de pagina
+  const navOnderdeel = staat.ontwerp === 'modular' && onderdeel === 'kracht' ? 'hardloop' : onderdeel;
+  document.querySelectorAll('.nav [data-onderdeel]').forEach((el) => { el.hidden = el.dataset.onderdeel !== navOnderdeel; });
+  document.querySelectorAll('.nav a[href="#start"][data-onderdeel="hardloop"]').forEach((el) => {
+    if (staat.ontwerp === 'modular' && onderdeel === 'kracht') el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
 }
 
 function tekenPagina(nieuw = false) {
@@ -1872,7 +1877,22 @@ function openMenu() {
   $('profielNaam').textContent = schema.naam || 'Hardloopschema';
   $('profielDoel').textContent = `${schema.wedstrijd.naam} · ${schema.wedstrijd.afstand}`;
   tekenThemaKeuze();
+  tekenInstellingenWaarden();
   menu.showModal();
+}
+
+// Korte waarde rechts op elke instellingenrij (bijv. 'Verbonden'), zodat je de stand ziet zonder te openen
+function tekenInstellingenWaarden() {
+  const hr = staat.hr || {};
+  const waarden = {
+    hr: hr.max ? `max ${hr.max}` : hr.leeftijd ? `${hr.leeftijd} jaar` : 'Niet ingesteld',
+    dagen: gekozenDagen().map((d) => DAGEN[d - 1]).join(', '),
+    plek: plek() || 'Niet ingesteld',
+    garmin: garminKlaar() ? 'Verbonden' : 'Niet gekoppeld',
+    herinnering: staat.herinnering && staat.herinnering.aan ? `Aan · ${staat.herinnering.tijd}` : 'Uit',
+    vorm: `${staat.ontwerp === 'modular' ? 'Modular' : 'Klassiek'} · ${staat.thema === 'donker' ? 'Donker' : 'Licht'}`,
+  };
+  document.querySelectorAll('[data-waarde]').forEach((el) => { el.textContent = waarden[el.dataset.waarde] || ''; });
 }
 
 function tekenDagkeuze() {
@@ -1933,6 +1953,7 @@ $('themaKeuze').addEventListener('click', (e) => {
   bewaar();
   zetThema();
   tekenThemaKeuze();
+  tekenInstellingenWaarden();
 });
 
 $('ontwerpKeuze').addEventListener('click', (e) => {
@@ -1942,6 +1963,7 @@ $('ontwerpKeuze').addEventListener('click', (e) => {
   bewaar();
   zetThema();
   tekenThemaKeuze();
+  tekenInstellingenWaarden();
 });
 
 $('resetBtn').onclick = () => {
