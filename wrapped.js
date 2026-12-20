@@ -198,10 +198,15 @@ function badgeKaart() {
 
 /* ---------- Weekoverzicht in Wrapped-stijl ---------- */
 
-// Een weekoverzicht kan als er een loop in staat. De huidige week pas op zondag.
+// Een weekoverzicht kan als er een loop in staat. De huidige week pas op zondag,
+// en dan pas nadat de training van zondag (als die er is) gedaan is.
 function wrappedBeschikbaar(w) {
   if (w < 0 || w > huidigeWeek()) return false;
-  if (w === huidigeWeek() && vandaag < start + w * 7 + 6 && vandaag <= race) return false;
+  if (w === huidigeWeek() && vandaag <= race) {
+    const zondag = start + w * 7 + 6;
+    if (vandaag < zondag) return false;
+    if (alle().some((x) => x.datum === zondag && !isKlaar(x))) return false;
+  }
   return trainingenVan(w).some((x) => loopKm(x) > 0);
 }
 
