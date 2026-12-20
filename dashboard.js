@@ -60,11 +60,9 @@ function tekenStartModular() {
   const v = volgende();
   const k = kr();
   const naam = schema.naam ? esc(schema.naam) : '';
-  const week = trainingenVan(huidigeWeek());
-  const gedaan = week.filter(isKlaar).length;
-  const pct = week.length ? Math.round((gedaan / week.length) * 100) : 0;
-  const omtrek = 2 * Math.PI * 38;
-  const laatste = alle().filter((x) => isKlaar(x) && x.datum <= vandaag).pop();
+  const alleLijst = alle();
+  const klaarTotaal = alleLijst.filter(isKlaar).length;
+  const dagenTot = race - vandaag;
   const bezig = !!k.actief;
   const dezeWeekK = k.trainingen.filter((w) => w.start >= weekStart(Date.now())).length;
   const lastK = k.trainingen[k.trainingen.length - 1];
@@ -95,19 +93,6 @@ function tekenStartModular() {
     }
   }
 
-  const laatsteKaart = laatste
-    ? (() => {
-      const g = staat.gelopen[laatste.id] || {};
-      const t = tempo(g);
-      const sec = loopSec(laatste);
-      return `<button class="kaart m-laatste" type="button" data-open="${laatste.id}">
-        <span><span class="m-lab">Laatste training</span><span class="m-waarde">${getal(loopKm(laatste))}<small> km</small></span>
-        <span class="sub">${[t, sec ? klok(sec) : ''].filter(Boolean).join(' · ') || esc(titelVan(laatste))}</span></span>
-        <span class="m-mini" aria-hidden="true"><i style="height:45%"></i><i style="height:65%"></i><i style="height:85%"></i><i class="nu" style="height:100%"></i></span>
-      </button>`;
-    })()
-    : '';
-
   $('view-start').innerHTML = `
     <header class="m-kop">
       <div>
@@ -121,18 +106,20 @@ function tekenStartModular() {
       ${voorKaart}
       ${vandaagRegel()}
       ${weer}
-      <a class="kaart m-week" href="#home" aria-label="Naar het overzicht van je hardloopschema">
-        <span><span class="m-lab">Deze week</span><span class="m-waarde">${gedaan} / ${week.length}</span><span class="sub">trainingen · ${pct}%</span></span>
-        <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="${gedaan} van ${week.length} trainingen, ${pct} procent">
-          <circle class="m-ring" cx="48" cy="48" r="38"/>
-          ${pct ? `<circle class="m-ring m-ring-v" cx="48" cy="48" r="38" stroke-dasharray="${(omtrek * pct / 100).toFixed(1)} ${omtrek.toFixed(1)}" transform="rotate(-90 48 48)"/>` : ''}
-        </svg>
+    </div>
+    <h2 class="st-kop">Jouw trainingen</h2>
+    <nav class="st-apps m-tabs" aria-label="Onderdelen">
+      <a class="kaart st-app" href="#home">
+        <span class="st-ico">${ico('footprints')}</span>
+        <strong>Hardlopen</strong>
+        <span class="sub">${klaarTotaal} van ${alleLijst.length} trainingen${dagenTot > 0 ? ` · nog ${dagenTot} dagen` : ''}</span>
+        <span class="st-pijl">${ico('arrowRight')}</span>
       </a>
-      ${laatsteKaart}
-      <a class="kaart m-kracht" href="#kracht">
-        <span class="m-kracht-ico">${ico('dumbbell')}</span>
-        <span><strong>Krachttraining</strong><span class="sub">${krachtSub}</span></span>
-        <span class="m-pijl-klein">${ico('chevronRight')}</span>
+      <a class="kaart st-app${bezig ? ' bezig' : ''}" href="#kracht">
+        <span class="st-ico">${ico('dumbbell')}</span>
+        <strong>Krachttraining</strong>
+        <span class="sub">${krachtSub}</span>
+        <span class="st-pijl">${ico('arrowRight')}</span>
       </a>
-    </div>`;
+    </nav>`;
 }

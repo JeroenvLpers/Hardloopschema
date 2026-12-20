@@ -261,3 +261,12 @@ html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Persoonli
 html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Trainingen per week"] { order: 1; }
 html[data-ontwerp="modular"] #view-kracht .stats-raster > .stats-held { order: 0; }
 html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Prestaties"] { order: 7; }
+
+/* Voorpagina: twee duidelijke tabs voor hardlopen en krachttraining */
+html[data-ontwerp="modular"] .st-kop { margin: 8px 0 -2px; }
+html[data-ontwerp="modular"] .m-tabs { margin-top: 12px; }
+html[data-ontwerp="modular"] .m-tabs .st-app { min-height: 156px; border-radius: 16px; background: linear-gradient(#fff, #F6F6F4); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 14px rgba(0,0,0,.06), inset 0 1px 0 #fff; }
+html[data-ontwerp="modular"]:not([data-theme="licht"]) .m-tabs .st-app { background: linear-gradient(#2A2A2A, #202020); box-shadow: 0 1px 2px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); }
+html[data-ontwerp="modular"] .m-tabs .st-app .st-ico { background: #191919; color: #fff; border-radius: 12px; }
+html[data-ontwerp="modular"]:not([data-theme="licht"]) .m-tabs .st-app .st-ico { background: #F2F2F0; color: #171717; }
+html[data-ontwerp="modular"] .m-tabs .st-app.bezig { outline: 2px solid #E53935; }
