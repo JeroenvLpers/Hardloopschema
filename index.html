@@ -100,8 +100,8 @@
         <a href="#wedstrijd" data-pagina="race" data-sluit><i data-ico="flag"></i>Race</a>
       </nav>
 
-      <section class="lade-sectie" id="hrCalc">
-        <h3 class="label"><i data-ico="heart"></i>Hartslagzones</h3>
+      <p class="lade-groep">Profiel</p>
+      <details class="lade-sectie" id="hrCalc"><summary class="rij"><i data-ico="heart"></i><span class="rij-titel">Hartslagzones</span><span class="rij-waarde" data-waarde="hr"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="sub">De tips en grafieken rekenen met deze zones. Ken je je maximale hartslag niet, dan volstaat je leeftijd.</p>
         <div class="velden">
           <label>Leeftijd<input id="hrLeeftijd" class="veld" data-hr="leeftijd" inputmode="numeric" placeholder="bijv. 25"></label>
@@ -111,43 +111,41 @@
           <label>Maximale hartslag<input id="hrMaxVeld" class="veld" data-hr="max" inputmode="numeric" placeholder="optioneel"></label>
         </div>
         <div id="hrUit"></div>
-      </section>
+      </div></details>
 
-      <section class="lade-sectie">
-        <h3 class="label"><i data-ico="calendar"></i>Trainingsdagen</h3>
+      <details class="lade-sectie"><summary class="rij"><i data-ico="calendar"></i><span class="rij-titel">Trainingsdagen</span><span class="rij-waarde" data-waarde="dagen"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="sub">Kies 3 dagen. De wedstrijd blijft altijd op zondag.</p>
         <div id="dayPick" class="dagkeuze"></div>
         <button id="saveDays" class="knop" type="button">Opslaan</button>
-      </section>
+      </div></details>
 
-      <section class="lade-sectie">
-        <h3 class="label"><i data-ico="pin"></i>Startplek</h3>
+      <p class="lade-groep">Routes en koppelingen</p>
+      <details class="lade-sectie"><summary class="rij"><i data-ico="pin"></i><span class="rij-titel">Startplek</span><span class="rij-waarde" data-waarde="plek"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="sub">Waar start je je trainingen? Bij elke training komt een Komoot-route in de buurt.</p>
         <input id="plek" class="veld" list="plekken" autocomplete="off" placeholder="bijv. Leusden" aria-label="Startplek">
         <datalist id="plekken"></datalist>
         <button id="savePlek" class="knop" type="button">Opslaan</button>
-      </section>
+      </div></details>
 
-      <section class="lade-sectie">
-        <h3 class="label"><i data-ico="link"></i>Garmin</h3>
+      <details class="lade-sectie"><summary class="rij"><i data-ico="link"></i><span class="rij-titel">Garmin</span><span class="rij-waarde" data-waarde="garmin"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="sub">Haal je lopen op uit Garmin Connect. Dat gaat via je eigen Worker (zie worker/README.md). Je Garmin-sleutel staat alleen daar, nooit in de app.</p>
         <input id="garminUrl" class="veld" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://hardloopschema.jouw-naam.workers.dev" aria-label="Adres van je Worker">
         <input id="garminToken" class="veld" type="password" autocomplete="off" placeholder="Wachtwoord van je Worker" aria-label="Wachtwoord van je Worker">
         <button id="garminBewaar" class="knop" type="button">Koppelen</button>
         <p class="sub" id="garminStatus" aria-live="polite"></p>
         <button id="garminUit" class="knop gevaar" type="button" hidden>Garmin ontkoppelen</button>
-      </section>
+      </div></details>
 
-      <section class="lade-sectie">
-        <h3 class="label"><i data-ico="bell"></i>Herinnering</h3>
+      <p class="lade-groep">Herinneringen</p>
+      <details class="lade-sectie"><summary class="rij"><i data-ico="bell"></i><span class="rij-titel">Herinnering</span><span class="rij-waarde" data-waarde="herinnering"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="sub" id="herinneringStatus" aria-live="polite"></p>
         <button id="herinneringKnop" class="knop" type="button">Herinnering aanzetten</button>
         <label class="herinnering-tijd" id="herinneringTijdLabel" hidden>Tijdstip<input id="herinneringTijd" class="veld" type="time" value="07:30"></label>
         <button id="herinneringTest" class="knop" type="button" hidden>Stuur een testmelding</button>
-      </section>
+      </div></details>
 
-      <section class="lade-sectie">
-        <h3 class="label"><i data-ico="sun"></i>Vormgeving</h3>
+      <p class="lade-groep">Weergave en data</p>
+      <details class="lade-sectie"><summary class="rij"><i data-ico="sun"></i><span class="rij-titel">Vormgeving</span><span class="rij-waarde" data-waarde="vorm"></span><i data-ico="chevronRight" class="rij-pijl"></i></summary><div class="rij-inhoud">
         <p class="lade-sub-label">Ontwerp</p>
         <div class="segment" id="ontwerpKeuze" role="group" aria-label="Ontwerp">
           <button type="button" data-ontwerp="klassiek"><i data-ico="layoutDashboard"></i>Klassiek</button>
@@ -158,7 +156,7 @@
           <button type="button" data-thema="licht"><i data-ico="sun"></i>Licht</button>
           <button type="button" data-thema="donker"><i data-ico="moon"></i>Donker</button>
         </div>
-      </section>
+      </div></details>
 
       <section class="lade-sectie">
         <button id="resetBtn" class="knop gevaar" type="button"><i data-ico="trash"></i>Alle vinkjes en tijden wissen</button>
