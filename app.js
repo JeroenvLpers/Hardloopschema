@@ -1188,6 +1188,44 @@ function tekenDetail() {
 
   const opties = DAGEN.map((_, i) => `<option value="${i + 1}"${i + 1 === x.dag ? ' selected' : ''}>${kort(eerste + i)}${i + 1 === x.standaard ? ' (standaard)' : ''}</option>`).join('');
 
+  if (staat.ontwerp === 'modular') {
+    const titel = t.soort === 'wedstrijd' ? schema.wedstrijd.naam : t.titel;
+    const stapLijst = t.stappen.map((s) => `
+      <li>
+        <span class="mt-stip" aria-hidden="true"></span>
+        <div class="mt-tekst"><strong>${esc(s.titel)}</strong><span>${esc(s.detail || '')}</span>
+        ${schema.rustigTempo && /rustig/i.test(s.detail || '') ? `<em>${esc(t.rustigTempo || schema.rustigTempo)}</em>` : ''}
+        ${s.rust ? `<em>${esc(s.rust)}</em>` : ''}</div>
+      </li>`).join('');
+    $('detailInhoud').innerHTML = `
+    <div class="md-kop">
+      <button class="icoknop" type="button" data-sluit aria-label="Sluiten">${ico('chevronLeft')}</button>
+      <span class="md-kopnaam">Trainingdetails</span>
+      <span class="md-week">Week ${x.w + 1}</span>
+    </div>
+    <div class="detail-body md-body">
+      <p class="md-soort">${esc(SOORTNAAM[t.soort] || t.titel)} · ${lang(x.datum)}</p>
+      <h2 class="md-titel">${esc(titel)}<span>${getal(t.km)} km</span></h2>
+      <p class="md-tempo">${ico('clock')}${est ? '≈ ' + duur(est) + ' · ' : ''}${esc(doelTempo(t))}</p>
+      <div class="dh-labels">${statusLabels(x)}${klaar ? '<span class="tag tag-blauw">Voltooid</span>' : ''}</div>
+
+      <section class="md-kaart"><h3>Trainingsopbouw</h3><ol class="md-lijst">${stapLijst}</ol></section>
+      ${routeBlok(t)}
+
+      <section class="md-kaart"><h3>Gelopen</h3>
+        <div class="velden">
+          <label>Afstand (km)<input class="veld" data-veld="km" inputmode="decimal" placeholder="${getal(t.km)}" value="${esc(g.km || '')}"${kmOngeldig(g.km) ? ' aria-invalid="true"' : ''}></label>
+          <label>Looptijd<input class="veld" data-veld="tijd" inputmode="numeric" placeholder="uu:mm:ss" value="${esc(g.tijd || '')}"${tijdOngeldig(g.tijd) ? ' aria-invalid="true"' : ''}></label>
+        </div>
+        <p class="tempo-regel">${tempoRegel(g)}</p>
+      </section>
+      ${garminBlok(x, g)}
+      ${t.vasteDag ? '' : `<label class="verplaats">${ico('move')}Dag verplaatsen<select class="veld" data-standaard="${x.standaard}">${opties}</select></label>`}
+      <button class="knop groot md-voltooi${klaar ? '' : ' primair'}" type="button" data-check="${x.id}">
+        ${klaar ? ico('undo') + 'Ongedaan maken' : ico('circleCheck') + 'Training voltooien'}
+      </button>
+    </div>`;
+  } else
   $('detailInhoud').innerHTML = `
     <div class="detail-held donker">
       <div class="kunst" aria-hidden="true">${bergen(zaadVan(x.id) + 9, { top: 0.12, onder: 0.48 })}</div>
