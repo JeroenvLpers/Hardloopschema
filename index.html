@@ -14,11 +14,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="modular.css">
   <script>
     // Gekozen vormgeving direct toepassen (voorkomt een flits van het verkeerde thema)
     try {
       var s = JSON.parse(localStorage.getItem('hardloopschema-v1'));
       if (s && s.thema === 'donker') delete document.documentElement.dataset.theme;
+      if (s && s.ontwerp === 'modular') document.documentElement.dataset.ontwerp = 'modular';
     } catch (e) {}
   </script>
 </head>
@@ -87,6 +89,8 @@
         <button class="icoknop" type="button" data-sluit aria-label="Sluiten"><i data-ico="x"></i></button>
       </div>
 
+      <h2 class="lade-titel">Instellingen</h2>
+
       <nav class="lade-nav" aria-label="Pagina's">
         <a href="#start" data-pagina="start" data-sluit><i data-ico="layoutDashboard"></i>Start</a>
         <a href="#home" data-pagina="home" data-sluit><i data-ico="home"></i>Hardloop-home</a>
@@ -97,7 +101,7 @@
       </nav>
 
       <section class="lade-sectie" id="hrCalc">
-        <h3 class="label">Hartslagzones</h3>
+        <h3 class="label"><i data-ico="heart"></i>Hartslagzones</h3>
         <p class="sub">De tips en grafieken rekenen met deze zones. Ken je je maximale hartslag niet, dan volstaat je leeftijd.</p>
         <div class="velden">
           <label>Leeftijd<input id="hrLeeftijd" class="veld" data-hr="leeftijd" inputmode="numeric" placeholder="bijv. 25"></label>
@@ -110,14 +114,14 @@
       </section>
 
       <section class="lade-sectie">
-        <h3 class="label">Trainingsdagen</h3>
+        <h3 class="label"><i data-ico="calendar"></i>Trainingsdagen</h3>
         <p class="sub">Kies 3 dagen. De wedstrijd blijft altijd op zondag.</p>
         <div id="dayPick" class="dagkeuze"></div>
         <button id="saveDays" class="knop" type="button">Opslaan</button>
       </section>
 
       <section class="lade-sectie">
-        <h3 class="label">Startplek</h3>
+        <h3 class="label"><i data-ico="pin"></i>Startplek</h3>
         <p class="sub">Waar start je je trainingen? Bij elke training komt een Komoot-route in de buurt.</p>
         <input id="plek" class="veld" list="plekken" autocomplete="off" placeholder="bijv. Leusden" aria-label="Startplek">
         <datalist id="plekken"></datalist>
@@ -125,7 +129,7 @@
       </section>
 
       <section class="lade-sectie">
-        <h3 class="label">Garmin</h3>
+        <h3 class="label"><i data-ico="link"></i>Garmin</h3>
         <p class="sub">Haal je lopen op uit Garmin Connect. Dat gaat via je eigen Worker (zie worker/README.md). Je Garmin-sleutel staat alleen daar, nooit in de app.</p>
         <input id="garminUrl" class="veld" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://hardloopschema.jouw-naam.workers.dev" aria-label="Adres van je Worker">
         <input id="garminToken" class="veld" type="password" autocomplete="off" placeholder="Wachtwoord van je Worker" aria-label="Wachtwoord van je Worker">
@@ -135,7 +139,7 @@
       </section>
 
       <section class="lade-sectie">
-        <h3 class="label">Herinnering</h3>
+        <h3 class="label"><i data-ico="bell"></i>Herinnering</h3>
         <p class="sub" id="herinneringStatus" aria-live="polite"></p>
         <button id="herinneringKnop" class="knop" type="button">Herinnering aanzetten</button>
         <label class="herinnering-tijd" id="herinneringTijdLabel" hidden>Tijdstip<input id="herinneringTijd" class="veld" type="time" value="07:30"></label>
@@ -143,7 +147,13 @@
       </section>
 
       <section class="lade-sectie">
-        <h3 class="label">Vormgeving</h3>
+        <h3 class="label"><i data-ico="sun"></i>Vormgeving</h3>
+        <p class="lade-sub-label">Ontwerp</p>
+        <div class="segment" id="ontwerpKeuze" role="group" aria-label="Ontwerp">
+          <button type="button" data-ontwerp="klassiek"><i data-ico="layoutDashboard"></i>Klassiek</button>
+          <button type="button" data-ontwerp="modular"><i data-ico="grid"></i>Modular</button>
+        </div>
+        <p class="lade-sub-label">Kleur</p>
         <div class="segment" id="themaKeuze" role="group" aria-label="Vormgeving">
           <button type="button" data-thema="licht"><i data-ico="sun"></i>Licht</button>
           <button type="button" data-thema="donker"><i data-ico="moon"></i>Donker</button>
