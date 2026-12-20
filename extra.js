@@ -123,6 +123,7 @@ function tekenRace() {
         <div class="rd-inhoud">${groot}
           <div class="tb-spoor" aria-hidden="true"><span class="tb-vul" style="width:${pct}%"></span><span class="tb-loper" style="left:${pct}%"></span></div>
           <div class="tb-labels"><span>Start ${kort(start, false)}</span><span>${kort(race, false)}</span></div>
+          ${staat.ontwerp === 'modular' ? '<button type="button" class="rd-details" data-race-details>Bekijk details</button>' : ''}
         </div>
       </section>
 
@@ -168,6 +169,12 @@ function tekenRace() {
       </section>
     </div>`;
 }
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-race-details]')) return;
+  const doel = document.querySelector('#view-race [aria-label="Verwachte eindtijd"]');
+  if (doel) doel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 document.addEventListener('change', (e) => {
   const item = e.target.dataset && e.target.dataset.pak;

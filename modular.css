@@ -250,3 +250,14 @@ html[data-ontwerp="modular"] .k-vgbron a { display: flex; align-items: center; j
 .rm-voorbereiding h2 { margin: 0; font-size: 16px; }
 .rm-voorbereiding p { margin: 2px 0 0; }
 .rm-voorbereiding strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+
+.rd-details { margin-top: 16px; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-weight: 600; }
+.rd-details:active { transform: scale(.98); }
+/* Voortgang (kracht): records direct onder de grafiek, zoals het artifact */
+html[data-ontwerp="modular"] #view-kracht .stats-raster { display: flex; flex-direction: column; gap: 14px; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Sets per spiergroep"] { order: 5; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Voortgang per oefening"] { order: 6; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Persoonlijke records"] { order: 2; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Trainingen per week"] { order: 1; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > .stats-held { order: 0; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Prestaties"] { order: 7; }
