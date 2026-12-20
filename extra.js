@@ -123,6 +123,7 @@ function tekenRace() {
         <div class="rd-inhoud">${groot}
           <div class="tb-spoor" aria-hidden="true"><span class="tb-vul" style="width:${pct}%"></span><span class="tb-loper" style="left:${pct}%"></span></div>
           <div class="tb-labels"><span>Start ${kort(start, false)}</span><span>${kort(race, false)}</span></div>
+          ${staat.ontwerp === 'modular' ? '<button type="button" class="rd-details" data-race-details>Bekijk details</button>' : ''}
         </div>
       </section>
 
@@ -132,6 +133,15 @@ function tekenRace() {
         ${tegel('mountain', 'Jouw langste', gedaanLang ? getal(gedaanLang) : '–', gedaanLang ? 'km' : '')}
         ${tegel('target', 'Piek in schema', getal(piek), 'km')}
       </div>
+
+      ${staat.ontwerp === 'modular' ? (() => {
+        const tot = lijst.filter((x) => x.t.soort !== 'wedstrijd').length || 1;
+        const klaar = lijst.filter((x) => x.t.soort !== 'wedstrijd' && isKlaar(x)).length;
+        const pr = Math.round((klaar / tot) * 100), omtrek = 2 * Math.PI * 30;
+        return `<section class="kaart rm-voorbereiding" aria-label="Voorbereiding">
+          <svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--rand)" stroke-width="7"/>${pr ? `<circle cx="36" cy="36" r="30" fill="none" stroke="#E53935" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(omtrek * pr / 100).toFixed(1)} ${omtrek.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg>
+          <div><h2>Voorbereiding</h2><p class="sub">${klaar} van ${tot} trainingen gedaan</p></div><strong>${pr}%</strong></section>`;
+      })() : ''}
 
       <section class="kaart grafiek-kaart" aria-label="Verwachte eindtijd">
         <div class="gk-kop"><h2>Verwachte eindtijd</h2><span class="sub">${v ? `${tempoTekst(v.tempo)} /km` : ''}</span></div>
@@ -159,6 +169,12 @@ function tekenRace() {
       </section>
     </div>`;
 }
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-race-details]')) return;
+  const doel = document.querySelector('#view-race [aria-label="Verwachte eindtijd"]');
+  if (doel) doel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 document.addEventListener('change', (e) => {
   const item = e.target.dataset && e.target.dataset.pak;

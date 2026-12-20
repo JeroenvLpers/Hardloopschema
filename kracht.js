@@ -490,9 +490,38 @@ function tabHistorie() {
 
 const kTegel = (icoon, label, waarde, eenheid = '') => tegel(icoon, label, waarde, eenheid);
 
+function vgBronKeuze() {
+  if (staat.ontwerp !== 'modular') return '';
+  const b = krachtUi.vgBron === 'totaal' ? 'totaal' : 'kracht';
+  return `<div class="segment k-modtabs k-vgbron" role="tablist"><a role="tab" href="#statistieken" aria-selected="false">Lopen</a>
+    <button type="button" role="tab" data-kbron="kracht" aria-selected="${b === 'kracht'}">Kracht</button>
+    <button type="button" role="tab" data-kbron="totaal" aria-selected="${b === 'totaal'}">Totaal</button></div>`;
+}
+
+// Hardlopen en krachttraining samen: afgeronde trainingen per week
+function totaalVoortgang() {
+  const nu = Date.now(), n = 8;
+  const kw = perWeek(kr().trainingen, n, nu, vindOef);
+  const items = kw.map((w, i) => {
+    const eind = w.start + WEEK_MS;
+    const lopen = alle().filter((x) => isKlaar(x) && datumVan(x.datum).getTime() >= w.start && datumVan(x.datum).getTime() < eind).length;
+    return { start: w.start, lopen, kracht: w.aantal, i };
+  });
+  const rij = items.map((w) => ({ label: new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'numeric' }).format(w.start), waarde: w.lopen + w.kracht, plan: 0, actief: w.i === n - 1 }));
+  const nuW = items[n - 1];
+  const gem = items.reduce((a, w) => a + w.lopen + w.kracht, 0) / n;
+  return `<div class="stats-raster">
+    <section class="stats-held donker"><div class="sh-boven"><span class="label">Trainingen per week</span>
+      <p class="sh-getal">${getal(gem, 1)}<small>x per week</small></p><p class="sh-plan">gemiddeld, laatste 8 weken</p></div>
+      <div class="sh-strip"><div>${ico('route')}<strong>${nuW.lopen}</strong><span>Lopen deze week</span></div><div>${ico('dumbbell')}<strong>${nuW.kracht}</strong><span>Kracht deze week</span></div></div></section>
+    <section class="kaart grafiek-kaart"><div class="gk-kop"><h2>Totaal per week</h2><span class="sub">hardlopen + kracht</span></div>${staafGrafiek(rij, { eenheid: 'trainingen' })}</section>
+  </div>`;
+}
+
 function tabVoortgang() {
+  if (staat.ontwerp === 'modular' && krachtUi.vgBron === 'totaal') return vgBronKeuze() + totaalVoortgang();
   const k = kr(), lijst = k.trainingen, nu = Date.now();
-  if (!lijst.length) return `<p class="leeg kaart">Hier komen je statistieken, records en prestaties zodra je je eerste training hebt afgerond.</p>${gewichtKaart()}`;
+  if (!lijst.length) return `${vgBronKeuze()}<p class="leeg kaart">Hier komen je statistieken, records en prestaties zodra je je eerste training hebt afgerond.</p>${gewichtKaart()}`;
 
   let volume = 0, sets = 0;
   for (const w of lijst) { const s = samenvatting(w, vindOef); volume += s.volume; sets += s.sets; }
@@ -504,7 +533,7 @@ function tabVoortgang() {
   const groepen = setsPerGroep(lijst, 30, nu, vindOef);
   const groepTotaal = som(groepen, (g) => g.sets) || 1;
 
-  return `<div class="stats-raster">
+  return `${vgBronKeuze()}<div class="stats-raster">
     <section class="stats-held donker" aria-label="Volume per week">
       <div class="sh-vlak" data-scrub-vlak>
         <div class="sh-boven">
@@ -848,7 +877,7 @@ const ACTIES = {
 
 function krachtInit() {
   document.addEventListener('click', (e) => {
-    const knop = e.target.closest('[data-krachttab],[data-kmaat],[data-ksmaat],[data-k]');
+    const knop = e.target.closest('[data-krachttab],[data-kbron],[data-kmaat],[data-ksmaat],[data-k]');
     if (!knop || !staat || !schema) return;
     const d = knop.dataset;
     if (d.krachttab) {
@@ -857,6 +886,7 @@ function krachtInit() {
       if (KRACHT_HASH[d.krachttab] === location.hash) { e.preventDefault(); tekenKracht(); window.scrollTo(0, 0); }
       return;
     }
+    if (d.kbron) { krachtUi.vgBron = d.kbron; return tekenKracht(); }
     if (d.kmaat) { krachtUi.statMaat = d.kmaat; return tekenKracht(); }
     if (d.ksmaat) { krachtUi.sheet.maat = d.ksmaat; return toonSheet(); }
     const f = ACTIES[d.k];

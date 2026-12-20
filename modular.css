@@ -185,10 +185,10 @@ html[data-ontwerp="modular"] .tl-volgende .tl-kaart { border-color: var(--rand);
 html[data-ontwerp="modular"] .tl-volgende .tl-stip, html[data-ontwerp="modular"] .tl-vandaag .tl-stip { background: #E53935; border-color: #E53935; box-shadow: 0 0 0 4px rgba(229,57,53,.18); }
 
 /* ---------- Modular: krachttabs bovenaan ---------- */
-html[data-ontwerp="modular"] .k-modtabs a { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; text-decoration: none; font-size: 13px; font-weight: 600; background: linear-gradient(#fff, #F3F3F1); color: #171717; box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 2px 5px rgba(0,0,0,.06), inset 0 1px 0 #fff; }
-html[data-ontwerp="modular"] .k-modtabs a[aria-selected="true"] { background: linear-gradient(#303030, #151515); color: #fff; box-shadow: 0 3px 7px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.18); }
-html[data-ontwerp="modular"]:not([data-theme]) .k-modtabs a { background: linear-gradient(#3A3A3A, #2C2C2C); color: #F2F2F0; }
-html[data-ontwerp="modular"]:not([data-theme]) .k-modtabs a[aria-selected="true"] { background: linear-gradient(#FFFFFF, #E6E6E4); color: #171717; }
+html[data-ontwerp="modular"] .k-modtabs :is(a,button) { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; text-decoration: none; font-size: 13px; font-weight: 600; background: linear-gradient(#fff, #F3F3F1); color: #171717; box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 2px 5px rgba(0,0,0,.06), inset 0 1px 0 #fff; }
+html[data-ontwerp="modular"] .k-modtabs :is(a,button)[aria-selected="true"] { background: linear-gradient(#303030, #151515); color: #fff; box-shadow: 0 3px 7px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.18); }
+html[data-ontwerp="modular"]:not([data-theme]) .k-modtabs :is(a,button) { background: linear-gradient(#3A3A3A, #2C2C2C); color: #F2F2F0; }
+html[data-ontwerp="modular"]:not([data-theme]) .k-modtabs :is(a,button)[aria-selected="true"] { background: linear-gradient(#FFFFFF, #E6E6E4); color: #171717; }
 .m-intro { min-height: 120px; align-content: end; margin-bottom: 12px; }
 .m-intro::before { content: ""; position: absolute; right: 18px; top: 18px; width: 64px; height: 36px; background: #3A3A3A; clip-path: polygon(0 35%, 12% 35%, 12% 0, 26% 0, 26% 35%, 74% 35%, 74% 0, 88% 0, 88% 35%, 100% 35%, 100% 65%, 88% 65%, 88% 100%, 74% 100%, 74% 65%, 26% 65%, 26% 100%, 12% 100%, 12% 65%, 0 65%); }
 .m-intro .m-groot { font-size: 18px; }
@@ -204,3 +204,60 @@ html[data-ontwerp="modular"] .lg-plan { stroke: #B8B8B8; }
 html[data-ontwerp="modular"] .tegels .kaart, html[data-ontwerp="modular"] .tegel { border: 0; }
 html[data-ontwerp="modular"] .grafiek-kaart h2, html[data-ontwerp="modular"] .gk-kop h2 { font-size: 16px; font-weight: 700; }
 html[data-ontwerp="modular"] .rv-tijd, html[data-ontwerp="modular"] .rd-getal { letter-spacing: -.03em; }
+
+/* ---------- Trainingdetails (zoals het artifact) ---------- */
+html[data-ontwerp="modular"] .sheet { background: var(--bg); }
+html[data-ontwerp="modular"] .md-kop { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; padding: 14px 16px 4px; }
+html[data-ontwerp="modular"] .md-kop .icoknop { background: var(--kaart); box-shadow: 0 1px 3px rgba(0,0,0,.08); border-radius: 12px; }
+html[data-ontwerp="modular"] .md-kopnaam { font-weight: 700; font-size: 17px; }
+html[data-ontwerp="modular"] .md-week { font-size: 12px; color: var(--tekst-2); font-variant-numeric: tabular-nums; }
+html[data-ontwerp="modular"] .md-body { display: grid; gap: 14px; padding: 8px 16px 28px; }
+html[data-ontwerp="modular"] .md-soort { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tekst-2); }
+html[data-ontwerp="modular"] .md-titel { margin: -8px 0 0; font-size: 38px; line-height: 1.05; letter-spacing: -.02em; font-weight: 800; }
+html[data-ontwerp="modular"] .md-titel span { display: block; color: var(--accent); font-variant-numeric: tabular-nums; }
+html[data-ontwerp="modular"] .md-tempo { margin: -6px 0 0; display: flex; align-items: center; gap: 6px; color: var(--tekst-2); font-size: 14px; }
+html[data-ontwerp="modular"] .md-tempo .ico { width: 16px; height: 16px; }
+html[data-ontwerp="modular"] .md-kaart { background: var(--kaart); border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+html[data-ontwerp="modular"] .md-kaart h3 { margin: 0 0 12px; font-size: 15px; }
+html[data-ontwerp="modular"] .md-lijst { list-style: none; margin: 0; padding: 0; position: relative; }
+html[data-ontwerp="modular"] .md-lijst li { position: relative; display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding-bottom: 14px; }
+html[data-ontwerp="modular"] .md-lijst li:last-child { padding-bottom: 0; }
+html[data-ontwerp="modular"] .md-lijst li::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: -2px; width: 1px; background: var(--rand); }
+html[data-ontwerp="modular"] .md-lijst li:last-child::before { display: none; }
+html[data-ontwerp="modular"] .mt-stip { width: 9px; height: 9px; border-radius: 50%; background: var(--kaart); border: 2px solid var(--tekst); margin-top: 5px; position: relative; z-index: 1; }
+html[data-ontwerp="modular"] .md-lijst li:first-child .mt-stip { background: var(--accent); border-color: var(--accent); }
+html[data-ontwerp="modular"] .mt-tekst { display: grid; gap: 2px; }
+html[data-ontwerp="modular"] .mt-tekst span, html[data-ontwerp="modular"] .mt-tekst em { font-size: 13px; color: var(--tekst-2); font-style: normal; }
+html[data-ontwerp="modular"] .md-body .verplaats { background: var(--kaart); border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+html[data-ontwerp="modular"] .md-voltooi { border-radius: 14px; }
+html[data-ontwerp="modular"] .md-voltooi.primair { background: #191919; border-color: #191919; color: #fff; }
+html[data-ontwerp="modular"]:not([data-theme="licht"]) .md-voltooi.primair { background: #F2F2F0; border-color: #F2F2F0; color: #171717; }
+
+/* Schema-rijen: pijltje rechts zoals het artifact */
+html[data-ontwerp="modular"] .tl-training:not(.tl-groot) .tl-knop { position: relative; padding-right: 28px; }
+html[data-ontwerp="modular"] .tl-training:not(.tl-groot) .tl-knop::after { content: ''; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--tekst-3); border-top: 2px solid var(--tekst-3); transform: translateY(-50%) rotate(45deg); }
+
+/* Statistieken: eerst de grote afstandskaart, daarna de voortgangsanalyse (volgorde van het artifact) */
+html[data-ontwerp="modular"] #view-stats .stats-raster { display: flex; flex-direction: column; gap: 14px; }
+html[data-ontwerp="modular"] #view-stats .stats-raster > .stats-held { order: -1; }
+
+/* Voortgang: Lopen | Kracht | Totaal */
+html[data-ontwerp="modular"] .k-vgbron { margin-bottom: 14px; }
+html[data-ontwerp="modular"] .k-vgbron a { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+
+/* Race: voorbereiding */
+.rm-voorbereiding { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 16px; }
+.rm-voorbereiding h2 { margin: 0; font-size: 16px; }
+.rm-voorbereiding p { margin: 2px 0 0; }
+.rm-voorbereiding strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+
+.rd-details { margin-top: 16px; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-weight: 600; }
+.rd-details:active { transform: scale(.98); }
+/* Voortgang (kracht): records direct onder de grafiek, zoals het artifact */
+html[data-ontwerp="modular"] #view-kracht .stats-raster { display: flex; flex-direction: column; gap: 14px; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Sets per spiergroep"] { order: 5; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Voortgang per oefening"] { order: 6; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Persoonlijke records"] { order: 2; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Trainingen per week"] { order: 1; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > .stats-held { order: 0; }
+html[data-ontwerp="modular"] #view-kracht .stats-raster > [aria-label="Prestaties"] { order: 7; }
