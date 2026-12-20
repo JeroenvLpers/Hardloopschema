@@ -272,7 +272,11 @@ function tekenKracht() {
   const banner = a && (krachtUi.tab !== 'training' || krachtUi.verborgen)
     ? `<button type="button" class="k-banner" data-k="tab" data-a="training">${ico('dumbbell')}<span><strong>${esc(a.naam)}</strong> is bezig · <span data-ktijd>${krachtKlok((nu - a.start) / 1000)}</span></span>${ico('arrowRight')}</button>` : '';
   const inhoud = { training: tabTraining, oefeningen: tabOefeningen, historie: tabHistorie, voortgang: tabVoortgang }[krachtUi.tab]();
-  $('view-kracht').innerHTML = `${paginaKop('Kracht', sub)}${banner}<div class="k-inhoud">${inhoud}</div>`;
+  // Modular: de tabs staan als gesegmenteerde knop bovenaan (links met dezelfde adressen als de onderste navigatie)
+  const modTabs = staat.ontwerp === 'modular'
+    ? `<div class="segment k-modtabs" role="tablist">${[['training', '#kracht', 'Training'], ['oefeningen', '#kracht-oefeningen', 'Oefeningen'], ['historie', '#kracht-historie', 'Historie'], ['voortgang', '#kracht-voortgang', 'Voortgang']].map(([t, h, l]) =>
+      `<a role="tab" href="${h}" aria-selected="${t === krachtUi.tab}">${l}</a>`).join('')}</div>` : '';
+  $('view-kracht').innerHTML = `${paginaKop('Krachttraining', sub)}${modTabs}${banner}<div class="k-inhoud">${inhoud}</div>`;
 }
 
 /* ---------- Tab: Training ---------- */
@@ -291,7 +295,9 @@ function tabTraining() {
       <button type="button" class="knop" data-k="start-routine" data-a="${r.id}">${ico('zap')}Start routine</button>
     </article>`;
   }).join('');
-  return `<button type="button" class="knop primair groot" data-k="start-leeg">${ico('dumbbell')}Lege training starten</button>
+  const intro = staat.ontwerp === 'modular'
+    ? `<div class="m-donker m-intro"><span class="m-groot">Bouw aan een sterkere basis</span><span class="m-regel">Verbeter je looptraining met krachttraining.</span></div>` : '';
+  return `${intro}<button type="button" class="knop primair groot" data-k="start-leeg">${ico('dumbbell')}Lege training starten</button>
     <div class="k-kop-rij"><h2>Routines</h2><button type="button" class="k-mini" data-k="routine-nieuw">+ Nieuwe routine</button></div>
     ${routines || '<p class="leeg kaart">Maak een routine van oefeningen die je vaak samen doet, bijvoorbeeld “Push dag”. Dan start je een training met één tik.</p>'}
     ${laatste ? `<div class="k-kop-rij"><h2>Laatste training</h2></div>${historieKaart(laatste)}` : ''}`;

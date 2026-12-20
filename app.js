@@ -1354,7 +1354,12 @@ function zetNavigatie() {
   const onderdeel = ONDERDEEL[ui.pagina];
   document.querySelector('.nav').hidden = onderdeel === 'start'; // de voorpagina heeft zelf de tegels
   document.body.classList.toggle('startpagina', onderdeel === 'start');
-  document.querySelectorAll('.nav [data-onderdeel]').forEach((el) => { el.hidden = el.dataset.onderdeel !== onderdeel; });
+  // Modular: onderaan altijd dezelfde vijf onderdelen; de krachttabs staan dan bovenaan de pagina
+  const navOnderdeel = staat.ontwerp === 'modular' && onderdeel === 'kracht' ? 'hardloop' : onderdeel;
+  document.querySelectorAll('.nav [data-onderdeel]').forEach((el) => { el.hidden = el.dataset.onderdeel !== navOnderdeel; });
+  document.querySelectorAll('.nav a[href="#start"][data-onderdeel="hardloop"]').forEach((el) => {
+    if (staat.ontwerp === 'modular' && onderdeel === 'kracht') el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
 }
 
 function tekenPagina(nieuw = false) {
