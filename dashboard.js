@@ -7,11 +7,16 @@
  * alles pas op het moment van tekenen, dus de laadvolgorde blijft zoals die was.
  */
 
-// Korte stand van de stappen voor de tegel op de voorpagina
-function stappenKort() {
+// Inhoud van de tegel Voortgang op de voorpagina: stappen van vandaag, een balkje, reeks en week
+function voortgangTegel() {
   const s = stap();
-  if (!s.clientId || !s.token) return 'Koppel Google Health';
-  return `${stappenGetal(stappenAantal(stappenIso(vandaag)))} van ${stappenGetal(stappenDoel())} vandaag`;
+  if (!(stappenViaWorker() ? s.workerStatus === 'ja' : s.token)) return '<span class="sub">Koppel Google Health om je stappen en doelen te volgen</span>';
+  const n = stappenAantal(stappenIso(vandaag)), doel = stappenDoel();
+  const week = Array.from({ length: 7 }, (_, i) => stappenGehaald(stappenIso(vandaag - i))).filter(Boolean).length;
+  const { huidig } = stappenReeks();
+  return `<span class="sub"><strong>${stappenGetal(n)}</strong> van ${stappenGetal(doel)} stappen vandaag</span>
+    <span class="st-balk" aria-hidden="true"><i style="width:${Math.min(100, Math.round(n / doel * 100))}%"></i></span>
+    <span class="sub">${ico('flame')} ${huidig} ${huidig === 1 ? 'dag' : 'dagen'} op rij · ${week}/7 deze week</span>`;
 }
 
 function tekenStart() {
@@ -56,7 +61,7 @@ function tekenStart() {
         </a>
         <a class="kaart st-app st-breed" href="#stappen">
           <span class="st-ico">${ico('footprints')}</span>
-          <span class="st-tekst"><strong>Stappen</strong><span class="sub">${stappenKort()}</span></span>
+          <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
           <span class="st-pijl">${ico('arrowRight')}</span>
         </a>
       </nav>
@@ -135,7 +140,7 @@ function tekenStartModular() {
       </a>
       <a class="kaart st-app st-breed" href="#stappen">
         <span class="st-ico">${ico('footprints')}</span>
-        <span class="st-tekst"><strong>Stappen</strong><span class="sub">${stappenKort()}</span></span>
+        <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
         <span class="st-pijl">${ico('arrowRight')}</span>
       </a>
     </nav>`;
