@@ -21,7 +21,7 @@ function voortgangTegel() {
 
 // De kaart Voortgang: staat op de voorpagina tussen de volgende training en het weer
 const voortgangKaart = () => `<a class="kaart st-app st-breed st-voortgang" href="#stappen">
-  <span class="st-ico">${ico('footprints')}</span>
+  <span class="st-ico">${ico('schoen')}</span>
   <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
   <span class="st-pijl">${ico('arrowRight')}</span>
 </a>`;
