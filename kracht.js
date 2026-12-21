@@ -231,7 +231,6 @@ function bewaarAlsRoutine(w) {
 function startRust(sec = kr().rust) {
   if (!sec) { krachtUi.rust = null; rustAlarmZet(); return; }
   krachtUi.rust = { eind: Date.now() + sec * 1000, totaal: sec };
-  rustGeluidKlaar();
   rustAlarmZet();
 }
 
@@ -269,33 +268,6 @@ async function rustMeldingWeg() {
   } catch (e) { /* niets te sluiten */ }
 }
 
-// Alarmtoon als de app open staat (op de achtergrond kan dat niet; dan is het de melding van de telefoon).
-// De audio wordt aangemaakt bij een tik (set afvinken), anders staat de browser geluid niet toe.
-let rustAudio = null;
-function rustGeluidKlaar() {
-  try {
-    if (!rustAudio) rustAudio = new (window.AudioContext || window.webkitAudioContext)();
-    if (rustAudio.state === 'suspended') rustAudio.resume();
-  } catch (e) { rustAudio = null; }
-}
-function rustAlarmGeluid() {
-  if (!rustAudio) return;
-  try {
-    const nu = rustAudio.currentTime;
-    // Drie dubbele piepjes, zoals een wekker
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const t = nu + i * 0.7 + j * 0.16;
-      const osc = rustAudio.createOscillator(), gain = rustAudio.createGain();
-      osc.type = 'square'; osc.frequency.value = 1760;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      osc.connect(gain).connect(rustAudio.destination);
-      osc.start(t); osc.stop(t + 0.14);
-    }
-  } catch (e) { /* geen geluid */ }
-}
-
 function rustHtml() {
   const r = krachtUi.rust;
   if (!r) return '';
@@ -322,8 +294,6 @@ function krachtTik() {
     krachtUi.rust = null;
     vulRust();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    rustAlarmGeluid();
-    rustMeldingWeg();
     toast('Rust voorbij', 'Tijd voor je volgende set.');
   }
   const a = k.actief;
