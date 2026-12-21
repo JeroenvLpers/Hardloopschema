@@ -7,6 +7,13 @@
  * alles pas op het moment van tekenen, dus de laadvolgorde blijft zoals die was.
  */
 
+// Korte stand van de stappen voor de tegel op de voorpagina
+function stappenKort() {
+  const s = stap();
+  if (!s.clientId || !s.token) return 'Koppel Google Health';
+  return `${stappenGetal(stappenAantal(stappenIso(vandaag)))} van ${stappenGetal(stappenDoel())} vandaag`;
+}
+
 function tekenStart() {
   if (staat.ontwerp === 'modular') return tekenStartModular();
   const lijst = alle();
@@ -45,6 +52,11 @@ function tekenStart() {
           <span class="st-ico">${ico('dumbbell')}</span>
           <strong>Kracht</strong>
           <span class="sub">${krachtSub}</span>
+          <span class="st-pijl">${ico('arrowRight')}</span>
+        </a>
+        <a class="kaart st-app st-breed" href="#stappen">
+          <span class="st-ico">${ico('footprints')}</span>
+          <span class="st-tekst"><strong>Stappen</strong><span class="sub">${stappenKort()}</span></span>
           <span class="st-pijl">${ico('arrowRight')}</span>
         </a>
       </nav>
@@ -119,6 +131,11 @@ function tekenStartModular() {
         <span class="st-ico">${ico('dumbbell')}</span>
         <strong>Krachttraining</strong>
         <span class="sub">${krachtSub}</span>
+        <span class="st-pijl">${ico('arrowRight')}</span>
+      </a>
+      <a class="kaart st-app st-breed" href="#stappen">
+        <span class="st-ico">${ico('footprints')}</span>
+        <span class="st-tekst"><strong>Stappen</strong><span class="sub">${stappenKort()}</span></span>
         <span class="st-pijl">${ico('arrowRight')}</span>
       </a>
     </nav>`;
