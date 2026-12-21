@@ -760,7 +760,7 @@ function volgendeKaart(v) {
     <span class="vk-inhoud">
       <span class="label">${v.datum === vandaag ? 'Vandaag' : 'Volgende training'}</span>
       <span class="vk-datum">${lang(v.datum)}</span>
-      <span class="vk-regel">${ico('footprints')}${km(v.t.km)} · ${esc(doelTempo(v.t))}</span>
+      <span class="vk-regel">${ico('sneaker')}${km(v.t.km)} · ${esc(doelTempo(v.t))}</span>
       <span class="vk-meta">${esc(titelVan(v))}${est ? ` · ≈ ${duur(est)}` : ''}</span>
       <span class="vk-stappen">${v.t.stappen.map((s) => `<span>${esc(s.titel)}<em>${esc(s.detail || '')}</em></span>`).join('')}</span>
     </span>

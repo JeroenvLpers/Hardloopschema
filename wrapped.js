@@ -155,7 +155,7 @@ function badges() {
 
   const b = (id, icoon, titel, tekst, waarde, doel, datum) => ({ id, icoon, titel, tekst, waarde, doel, datum: datum || null });
   return [
-    b('eerste', 'footprints', 'Eerste stap', 'Je eerste loop in het schema', gelopen.length, 1, gelopen[0] && gelopen[0].datum),
+    b('eerste', 'sneaker', 'Eerste stap', 'Je eerste loop in het schema', gelopen.length, 1, gelopen[0] && gelopen[0].datum),
     b('km25', 'route', '25 km', 'Samen 25 km gelopen', cum, 25, cumDatum[25]),
     b('km50', 'route', '50 km', 'Samen 50 km gelopen', cum, 50, cumDatum[50]),
     b('km100', 'route', '100 km', 'Samen 100 km gelopen', cum, 100, cumDatum[100]),

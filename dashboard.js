@@ -21,7 +21,7 @@ function voortgangTegel() {
 
 // De kaart Voortgang: staat op de voorpagina tussen de volgende training en het weer
 const voortgangKaart = () => `<a class="kaart st-app st-breed st-voortgang" href="#stappen">
-  <span class="st-ico">${ico('schoen')}</span>
+  <span class="st-ico">${ico('footprints')}</span>
   <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
   <span class="st-pijl">${ico('arrowRight')}</span>
 </a>`;
@@ -55,7 +55,7 @@ function tekenStart() {
       <h2 class="st-kop">Jouw trainingen</h2>
       <nav class="st-apps" aria-label="Onderdelen">
         <a class="kaart st-app" href="#home">
-          <span class="st-ico">${ico('footprints')}</span>
+          <span class="st-ico">${ico('sneaker')}</span>
           <strong>Hardloopschema</strong>
           <span class="sub">${klaar} van ${lijst.length} trainingen${dagenTot > 0 ? ` · nog ${dagenTot} dagen` : ''}</span>
           <span class="st-pijl">${ico('arrowRight')}</span>
@@ -130,7 +130,7 @@ function tekenStartModular() {
     <h2 class="st-kop">Jouw trainingen</h2>
     <nav class="st-apps m-tabs" aria-label="Onderdelen">
       <a class="kaart st-app" href="#home">
-        <span class="st-ico">${ico('footprints')}</span>
+        <span class="st-ico">${ico('sneaker')}</span>
         <strong>Hardlopen</strong>
         <span class="sub">${klaarTotaal} van ${alleLijst.length} trainingen${dagenTot > 0 ? ` · nog ${dagenTot} dagen` : ''}</span>
         <span class="st-pijl">${ico('arrowRight')}</span>

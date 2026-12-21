@@ -9,8 +9,8 @@ const ICONEN = {
   calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
   chart: '<line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/>',
   settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  // Hardloopschoen op een stippellijn: het icoon van Stappen (footprints is van het hardlopen)
-  schoen: '<path d="M3 15V8h4l2 3h3.5c3 0 5.5 1.5 7.5 3v1H3Z"/><path d="M9.5 13.5h2.5"/><path d="M3 20h18" stroke-dasharray="0.01 4.2"/>',
+  // Hardloopschoen (schuin, met strepen, veters en snelheidsstreepjes): het icoon van Hardlopen
+  sneaker: '<g stroke-width="1.6"><path d="M9.2 6.5 6.8 12.5 8 17l12.5 2.3c1.2.2 1.8-.7 1.2-1.5-1.3-1.8-4.2-3-6.5-4L12.4 11.4 12 6.5Z"/><path d="M7.2 14.7 21 17"/><path d="M8.7 9l2.8.9"/><path d="M8.2 11.4l2.8.9"/><path d="M13.2 10l1.6-1.3"/><path d="M14.8 11.7l1.6-1.3"/><path d="M1.5 8h3"/><path d="M1 11.5h3"/><path d="M1.5 15h3"/></g>',
   footprints: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',

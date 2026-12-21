@@ -253,7 +253,7 @@ function stappenBadges() {
   const doel = (id, icoon, titel, tekst, waarde, drempel, datum) => ({ id, icoon, titel, tekst, waarde, doel: drempel, behaald: waarde >= drempel, datum });
   const nr = (n) => stappenGetal(n);
   return [
-    doel('eerste', 'schoen', 'Eerste doel', 'Haal je stappendoel voor het eerst', gehaald.length, 1, gehaald[0]),
+    doel('eerste', 'footprints', 'Eerste doel', 'Haal je stappendoel voor het eerst', gehaald.length, 1, gehaald[0]),
     doel('reeks3', 'flame', '3 op rij', 'Haal je doel 3 dagen achter elkaar', beste, 3, stappenReeksDatum(3) && stappenIso(stappenReeksDatum(3))),
     doel('reeks7', 'flame', 'Een hele week', 'Haal je doel 7 dagen achter elkaar', beste, 7, stappenReeksDatum(7) && stappenIso(stappenReeksDatum(7))),
     doel('reeks14', 'flame', 'Twee weken', 'Haal je doel 14 dagen achter elkaar', beste, 14, stappenReeksDatum(14) && stappenIso(stappenReeksDatum(14))),
