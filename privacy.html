@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacybeleid – Hardloopschema</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; color: #121316; background: #F2F2F0; }
+  h1 { font-size: 26px; } h2 { font-size: 18px; margin-top: 28px; }
+  a { color: #2457B8; }
+</style>
+</head>
+<body>
+<h1>Privacybeleid van Hardloopschema</h1>
+<p>Hardloopschema is een persoonlijke app voor eigen gebruik van de maker, Jeroen van Leening. Hij is niet bedoeld voor andere gebruikers. <a href="./">Naar de app</a>.</p>
+
+<h2>Welke gegevens gebruikt de app?</h2>
+<p>Als je Google Health koppelt, leest de app alleen je <strong>stappen per dag</strong> (alleen-lezen toegang: <code>googlehealth.activity_and_fitness.readonly</code>). Andere gegevens uit Google Health worden niet opgevraagd.</p>
+
+<h2>Waar worden ze bewaard?</h2>
+<ul>
+  <li>De dagtotalen van je stappen staan in de opslag van je eigen browser of telefoon (localStorage).</li>
+  <li>Om ingelogd te blijven bewaart een eigen Cloudflare Worker van de maker een vernieuwingssleutel van Google, en je stappendoel. Die Worker haalt de stappen op en stuurt een melding als je je doel haalt.</li>
+</ul>
+
+<h2>Delen met anderen</h2>
+<p>De gegevens worden niet verkocht, gedeeld of gebruikt voor reclame, en niet gebruikt om AI-modellen te trainen. Ze gaan alleen naar jezelf.</p>
+
+<h2>Verwijderen</h2>
+<p>Tik in de app bij Stappen op "Ontkoppelen en stappen wissen": dan verdwijnen de stappen uit de app en de sleutel uit de Worker. Je kunt de toegang ook intrekken via <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2>Gebruik van Google-gegevens</h2>
+<p>Het gebruik en de overdracht van gegevens die van Google-API's zijn ontvangen, voldoet aan het <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, inclusief de eisen voor beperkt gebruik.</p>
+
+<h2>Vragen</h2>
+<p>Vragen kun je stellen via <a href="https://github.com/JeroenvLpers/Hardloopschema">github.com/JeroenvLpers/Hardloopschema</a>.</p>
+</body>
+</html>
