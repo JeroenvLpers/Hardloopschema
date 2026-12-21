@@ -19,6 +19,13 @@ function voortgangTegel() {
     <span class="sub">${ico('flame')} ${huidig} ${huidig === 1 ? 'dag' : 'dagen'} op rij · ${week}/7 deze week</span>`;
 }
 
+// De kaart Voortgang: staat op de voorpagina tussen de volgende training en het weer
+const voortgangKaart = () => `<a class="kaart st-app st-breed st-voortgang" href="#stappen">
+  <span class="st-ico">${ico('footprints')}</span>
+  <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
+  <span class="st-pijl">${ico('arrowRight')}</span>
+</a>`;
+
 function tekenStart() {
   if (staat.ontwerp === 'modular') return tekenStartModular();
   const lijst = alle();
@@ -44,7 +51,7 @@ function tekenStart() {
     </header>
 
     <div class="home-raster">
-      <div class="ha-volgende">${vandaagRegel()}${volgendeKaart(v)}${weerBlok(v)}</div>
+      <div class="ha-volgende">${vandaagRegel()}${volgendeKaart(v)}${voortgangKaart()}${weerBlok(v)}</div>
       <h2 class="st-kop">Jouw trainingen</h2>
       <nav class="st-apps" aria-label="Onderdelen">
         <a class="kaart st-app" href="#home">
@@ -57,11 +64,6 @@ function tekenStart() {
           <span class="st-ico">${ico('dumbbell')}</span>
           <strong>Kracht</strong>
           <span class="sub">${krachtSub}</span>
-          <span class="st-pijl">${ico('arrowRight')}</span>
-        </a>
-        <a class="kaart st-app st-breed" href="#stappen">
-          <span class="st-ico">${ico('footprints')}</span>
-          <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
           <span class="st-pijl">${ico('arrowRight')}</span>
         </a>
       </nav>
@@ -122,6 +124,7 @@ function tekenStartModular() {
     <div class="m-stapel">
       ${voorKaart}
       ${vandaagRegel()}
+      <div class="st-apps m-tabs m-voortgang">${voortgangKaart()}</div>
       ${weer}
     </div>
     <h2 class="st-kop">Jouw trainingen</h2>
@@ -136,11 +139,6 @@ function tekenStartModular() {
         <span class="st-ico">${ico('dumbbell')}</span>
         <strong>Krachttraining</strong>
         <span class="sub">${krachtSub}</span>
-        <span class="st-pijl">${ico('arrowRight')}</span>
-      </a>
-      <a class="kaart st-app st-breed" href="#stappen">
-        <span class="st-ico">${ico('footprints')}</span>
-        <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
         <span class="st-pijl">${ico('arrowRight')}</span>
       </a>
     </nav>`;

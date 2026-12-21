@@ -2148,3 +2148,6 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
 .st-balk { display: block; height: 6px; border-radius: 3px; background: var(--kaart-2); overflow: hidden; margin: 2px 0; }
 .st-balk i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 html[data-ontwerp="modular"] .m-tabs .st-app.st-breed { min-height: 0; }
+.st-voortgang { margin-top: 12px; }
+html[data-ontwerp="modular"] .m-voortgang { margin: 0; }
+html[data-ontwerp="modular"] .m-voortgang .st-voortgang { margin: 0; }
