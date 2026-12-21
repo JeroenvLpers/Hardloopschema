@@ -251,13 +251,15 @@ function rustAlarmZet() {
     ? garminAanvraag(staat.garmin, '/push/rust', { methode: 'PUT', body: { seconden: sec } })
     : garminAanvraag(staat.garmin, '/push/rust', { methode: 'DELETE' });
   aanvraag.catch(() => { /* geen verbinding: dan blijft het bij de melding in de app */ });
-  if (sec >= 1) rustWorkerBewaar(); else rustMeldingWeg();
+  if (sec >= 1) rustPlanBewaar(Date.now() + sec * 1000); else { rustPlanBewaar(0); rustMeldingWeg(); }
 }
-// De service worker moet het adres en wachtwoord van de Worker kunnen vinden om te checken of het een rustalarm was
-async function rustWorkerBewaar() {
+// De service worker herkent het rustalarm aan dit moment (eind = 0 wist het)
+async function rustPlanBewaar(eind) {
   try {
     const reg = await navigator.serviceWorker.ready;
-    await (await caches.open('hardloopschema-meta')).put(reg.scope + 'rust-worker', new Response(JSON.stringify({ url: staat.garmin.url, token: staat.garmin.token })));
+    const meta = await caches.open('hardloopschema-meta');
+    if (eind) await meta.put(reg.scope + 'rust-plan', new Response(JSON.stringify({ eind })));
+    else await meta.delete(reg.scope + 'rust-plan');
   } catch (e) { /* geen service worker */ }
 }
 async function rustMeldingWeg() {
