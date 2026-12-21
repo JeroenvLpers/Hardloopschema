@@ -2063,85 +2063,85 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
 .st-app.st-breed { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; align-items: center; min-height: 0; }
 .st-app.st-breed .st-tekst { display: grid; gap: 2px; }
 .st-app.st-breed .st-pijl { margin-top: 0; }
-.stap-raster-pagina { display: grid; gap: 12px; }
-.stap-hoofd { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.stap-hoofd .knop { width: 100%; }
-.stap-ring { position: relative; width: 190px; height: 190px; }
-.stap-ring svg { width: 100%; height: 100%; display: block; }
-.stap-baan { fill: none; stroke: var(--kaart-2); stroke-width: 10; }
-.stap-voortgang { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
-.stap-ring.vol .stap-voortgang { stroke: var(--accent); }
-.stap-midden { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.stap-midden strong { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
-.stap-midden span { font-size: 13px; color: var(--tekst-2); }
-.stap-tegels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.stap-tegel { display: grid; gap: 4px; }
-.stap-tegel strong { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
-.stap-kaart { display: grid; gap: 12px; }
-.stap-titel { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
-.stap-titel .sub { font-weight: 500; }
-.stap-week { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 120px; }
-.stap-week::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(18px + (100% - 18px) * var(--doel) / 100); border-top: 1px dashed var(--tekst-3); }
-.stap-dagbalk { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 4px; }
-.stap-balk { align-self: end; width: 100%; max-width: 28px; min-height: 2px; background: var(--kaart-2); border-radius: 4px 4px 0 0; }
-.stap-dagbalk.gehaald .stap-balk { background: var(--accent); }
-.stap-dagnaam { font-size: 11px; color: var(--tekst-3); }
-.stap-maandkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.stap-weekdagen, .stap-raster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.stap-weekdagen span { text-align: center; font-size: 11px; color: var(--tekst-3); }
-.stap-cel { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--rand); background: transparent; color: var(--tekst-2); font: inherit; font-size: 13px; padding: 0; cursor: pointer; }
-.stap-cel .ico { width: 16px; height: 16px; }
-.stap-cel.gehaald { background: var(--accent); border-color: var(--accent); color: #fff; }
-.stap-cel.onder { background: var(--kaart-2); }
-.stap-cel.later { opacity: .4; }
-.stap-cel.vandaag { outline: 2px solid var(--tekst); outline-offset: 1px; }
-.stap-cel.gekozen { box-shadow: 0 0 0 2px var(--tekst-2); }
-.stap-dagregel { margin: 0; font-size: 14px; color: var(--tekst-2); }
-.stap-dagregel strong { color: var(--tekst); }
-.stap-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.stap-badge { display: grid; justify-items: center; gap: 4px; text-align: center; opacity: .5; }
-.stap-badge strong { font-size: 12px; line-height: 1.2; }
-.stap-badge .sub { font-size: 11px; }
-.stap-badge.behaald { opacity: 1; }
-.stap-badge-ico { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: var(--kaart-2); color: var(--tekst-3); }
-.stap-badge.behaald .stap-badge-ico { background: linear-gradient(145deg, #FFD76A, #E3A21A); color: #4A3200; }
-.stap-badge-ico .ico { width: 24px; height: 24px; }
-.stap-instel summary { cursor: pointer; }
-.stap-veldlabel { display: grid; gap: 6px; font-size: 13px; color: var(--tekst-2); margin-top: 12px; }
-.stap-schakel { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-.stap-subkop { font-weight: 800; margin: 12px 0 0; }
-.stap-uitleg { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; color: var(--tekst-2); line-height: 1.45; }
-.stap-uitleg code { word-break: break-all; font-size: 12px; color: var(--tekst); }
-.stap-uitleg a { color: var(--accent); }
-.stap-log { margin: 0; padding: 10px; border-radius: 10px; background: var(--kaart-2); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--tekst-2); }
+.sp-raster-pagina { display: grid; gap: 12px; }
+.sp-hoofd { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.sp-hoofd .knop { width: 100%; }
+.sp-ring { position: relative; width: 190px; height: 190px; }
+.sp-ring svg { width: 100%; height: 100%; display: block; }
+.sp-baan { fill: none; stroke: var(--kaart-2); stroke-width: 10; }
+.sp-voortgang { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.sp-ring.vol .sp-voortgang { stroke: var(--accent); }
+.sp-midden { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.sp-midden strong { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+.sp-midden span { font-size: 13px; color: var(--tekst-2); }
+.sp-tegels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sp-tegel { display: grid; gap: 4px; }
+.sp-tegel strong { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.sp-kaart { display: grid; gap: 12px; }
+.sp-titel { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+.sp-titel .sub { font-weight: 500; }
+.sp-week { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 120px; }
+.sp-week::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(18px + (100% - 18px) * var(--doel) / 100); border-top: 1px dashed var(--tekst-3); }
+.sp-dagbalk { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 4px; }
+.sp-balk { align-self: end; width: 100%; max-width: 28px; min-height: 2px; background: var(--kaart-2); border-radius: 4px 4px 0 0; }
+.sp-dagbalk.gehaald .sp-balk { background: var(--accent); }
+.sp-dagnaam { font-size: 11px; color: var(--tekst-3); }
+.sp-maandkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-weekdagen, .sp-raster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.sp-weekdagen span { text-align: center; font-size: 11px; color: var(--tekst-3); }
+.sp-cel { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--rand); background: transparent; color: var(--tekst-2); font: inherit; font-size: 13px; padding: 0; cursor: pointer; }
+.sp-cel .ico { width: 16px; height: 16px; }
+.sp-cel.gehaald { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sp-cel.onder { background: var(--kaart-2); }
+.sp-cel.later { opacity: .4; }
+.sp-cel.vandaag { outline: 2px solid var(--tekst); outline-offset: 1px; }
+.sp-cel.gekozen { box-shadow: 0 0 0 2px var(--tekst-2); }
+.sp-dagregel { margin: 0; font-size: 14px; color: var(--tekst-2); }
+.sp-dagregel strong { color: var(--tekst); }
+.sp-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sp-badge { display: grid; justify-items: center; gap: 4px; text-align: center; opacity: .5; }
+.sp-badge strong { font-size: 12px; line-height: 1.2; }
+.sp-badge .sub { font-size: 11px; }
+.sp-badge.behaald { opacity: 1; }
+.sp-badge-ico { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: var(--kaart-2); color: var(--tekst-3); }
+.sp-badge.behaald .sp-badge-ico { background: linear-gradient(145deg, #FFD76A, #E3A21A); color: #4A3200; }
+.sp-badge-ico .ico { width: 24px; height: 24px; }
+.sp-instel summary { cursor: pointer; }
+.sp-veldlabel { display: grid; gap: 6px; font-size: 13px; color: var(--tekst-2); margin-top: 12px; }
+.sp-schakel { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.sp-subkop { font-weight: 800; margin: 12px 0 0; }
+.sp-uitleg { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; color: var(--tekst-2); line-height: 1.45; }
+.sp-uitleg code { word-break: break-all; font-size: 12px; color: var(--tekst); }
+.sp-uitleg a { color: var(--accent); }
+.sp-log { margin: 0; padding: 10px; border-radius: 10px; background: var(--kaart-2); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; color: var(--tekst-2); }
 
 /* Voortgang van vandaag: de berg */
-.stap-tracker { display: grid; gap: 6px; width: 100%; justify-items: center; text-align: center; }
-.stap-getal { display: grid; gap: 2px; justify-items: center; }
-.stap-getal strong { font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
-.stap-getal span { font-size: 13px; color: var(--tekst-2); }
-.stap-nog { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--tekst-2); }
-.stap-nog .ico { width: 16px; height: 16px; color: #E3A21A; }
-.stap-berg { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; overflow: visible; }
-.stap-bg-boven { stop-color: var(--tekst-3); stop-opacity: .5; }
-.stap-bg-boven2 { stop-color: var(--tekst-3); stop-opacity: .22; }
-.stap-bg-onder { stop-color: var(--tekst-3); stop-opacity: 0; }
-.stap-sneeuw { fill: var(--kaart); opacity: .75; }
-.stap-berg-route { fill: none; stroke: var(--tekst-3); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; stroke-linejoin: round; }
-.stap-berg-gelopen { fill: none; stroke: var(--blauw-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.stap-merk { fill: var(--kaart); stroke: var(--tekst-3); stroke-width: 1.5; }
-.stap-merk.bereikt { fill: var(--blauw-2); stroke: var(--blauw-2); }
-.stap-start { fill: var(--blauw-2); }
-.stap-halo { fill: var(--blauw-2); opacity: .25; }
-.stap-stip { fill: #fff; stroke: var(--blauw-2); stroke-width: 3; }
-.stap-berg-tekst { font-size: 10px; font-weight: 700; fill: var(--tekst-2); font-family: inherit; }
-.stap-berg-vlag line { stroke: var(--tekst-2); stroke-width: 1.6; stroke-linecap: round; }
-.stap-berg-vlag path { fill: #E53935; }
-.stap-berg.top .stap-berg-vlag path { animation: stap-wapper 1.6s ease-in-out infinite; transform-origin: 0 -14px; }
-.stap-berg.top .stap-halo { animation: stap-puls 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes stap-puls { 50% { transform: scale(1.3); opacity: .15; } }
-@keyframes stap-wapper { 50% { transform: skewY(-8deg) scaleX(.9); } }
-@media (prefers-reduced-motion: reduce) { .stap-berg.top .stap-halo, .stap-berg.top .stap-berg-vlag path { animation: none; } }
+.sp-tracker { display: grid; gap: 6px; width: 100%; justify-items: center; text-align: center; }
+.sp-getal { display: grid; gap: 2px; justify-items: center; }
+.sp-getal strong { font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.sp-getal span { font-size: 13px; color: var(--tekst-2); }
+.sp-nog { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--tekst-2); }
+.sp-nog .ico { width: 16px; height: 16px; color: #E3A21A; }
+.sp-berg { display: block; width: 100%; height: auto; margin: 0 auto; overflow: visible; }
+.sp-bg-boven { stop-color: var(--tekst-3); stop-opacity: .5; }
+.sp-bg-boven2 { stop-color: var(--tekst-3); stop-opacity: .22; }
+.sp-bg-onder { stop-color: var(--tekst-3); stop-opacity: 0; }
+.sp-sneeuw { fill: var(--kaart); opacity: .75; }
+.sp-berg-route { fill: none; stroke: var(--tekst-3); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; stroke-linejoin: round; }
+.sp-berg-gelopen { fill: none; stroke: var(--blauw-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sp-merk { fill: var(--kaart); stroke: var(--tekst-3); stroke-width: 1.5; }
+.sp-merk.bereikt { fill: var(--blauw-2); stroke: var(--blauw-2); }
+.sp-start { fill: var(--blauw-2); }
+.sp-halo { fill: var(--blauw-2); opacity: .25; }
+.sp-stip { fill: #fff; stroke: var(--blauw-2); stroke-width: 3; }
+.sp-berg-tekst { font-size: 11px; font-weight: 700; fill: var(--tekst-2); font-family: inherit; }
+.sp-berg-vlag line { stroke: var(--tekst-2); stroke-width: 1.6; stroke-linecap: round; }
+.sp-berg-vlag path { fill: #E53935; }
+.sp-berg.top .sp-berg-vlag path { animation: sp-wapper 1.6s ease-in-out infinite; transform-origin: 0 -14px; }
+.sp-berg.top .sp-halo { animation: sp-puls 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sp-puls { 50% { transform: scale(1.3); opacity: .15; } }
+@keyframes sp-wapper { 50% { transform: skewY(-8deg) scaleX(.9); } }
+@media (prefers-reduced-motion: reduce) { .sp-berg.top .sp-halo, .sp-berg.top .sp-berg-vlag path { animation: none; } }
 .st-app.st-breed .st-tekst .sub { display: flex; align-items: center; gap: 6px; }
 .st-app.st-breed .st-tekst .sub .ico { width: 14px; height: 14px; color: var(--accent); }
 .st-balk { display: block; height: 6px; border-radius: 3px; background: var(--kaart-2); overflow: hidden; margin: 2px 0; }

@@ -352,37 +352,36 @@ function stappenLijnDeel(lijn, deel) {
 }
 
 function stappenBerg(deel, doel) {
-  const route = stappenGladdeLijn([[46, 158], [90, 148], [120, 124], [104, 102], [136, 84], [150, 58], [160, 34]]);
+  const route = stappenGladdeLijn([[38, 178], [104, 168], [160, 148], [118, 124], [170, 108], [208, 92], [178, 68], [172, 44], [170, 28]]);
   const tot = stappenLijnDeel(route, deel), punt = tot[tot.length - 1];
   const pad = (l) => 'M' + l.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
-  const stap = (f) => stappenLijnDeel(route, f).pop();
-  const merken = [0.25, 0.5, 0.75].map((f) => { const [x, y] = stap(f); return `<circle class="stap-merk${deel >= f ? ' bereikt' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"/>`; }).join('');
-  return `<svg class="stap-berg${deel >= 1 ? ' top' : ''}" viewBox="0 0 320 180" aria-hidden="true">
+  const merken = [0.25, 0.5, 0.75].map((f) => { const [x, y] = stappenLijnDeel(route, f).pop(); return `<circle class="sp-merk${deel >= f ? ' bereikt' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`; }).join('');
+  return `<svg class="sp-berg${deel >= 1 ? ' top' : ''}" viewBox="0 0 340 204" aria-hidden="true">
     <defs>
-      <linearGradient id="stBergA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="stap-bg-boven"/><stop offset="1" class="stap-bg-onder"/></linearGradient>
-      <linearGradient id="stBergB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="stap-bg-boven2"/><stop offset=".85" class="stap-bg-onder"/></linearGradient>
+      <linearGradient id="stBergA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sp-bg-boven"/><stop offset="1" class="sp-bg-onder"/></linearGradient>
+      <linearGradient id="stBergB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sp-bg-boven2"/><stop offset=".85" class="sp-bg-onder"/></linearGradient>
     </defs>
-    <path fill="url(#stBergB)" d="M0 180 L0 118 L52 86 L98 112 L150 64 L206 104 L262 70 L320 112 L320 180 Z"/>
-    <path fill="url(#stBergA)" d="M30 180 L30 150 L84 98 L114 112 L160 34 L204 80 L228 66 L272 112 L292 180 Z"/>
-    <path class="stap-sneeuw" d="M160 34 L142 58 L152 56 L160 66 L168 56 L180 60 Z"/>
-    <path class="stap-berg-route" d="${pad(route)}"/>
-    <path class="stap-berg-gelopen" d="${pad(tot)}"/>
+    <path fill="url(#stBergB)" d="M0 204 L0 124 L58 86 L106 114 L172 52 L238 102 L292 68 L340 110 L340 204 Z"/>
+    <path fill="url(#stBergA)" d="M10 204 L10 168 L96 100 L128 118 L170 28 L214 92 L250 76 L330 160 L330 204 Z"/>
+    <path class="sp-sneeuw" d="M170 28 L150 56 L161 53 L170 65 L179 53 L192 58 Z"/>
+    <path class="sp-berg-route" d="${pad(route)}"/>
+    <path class="sp-berg-gelopen" d="${pad(tot)}"/>
     ${merken}
-    <circle class="stap-start" cx="46" cy="158" r="4"/>
-    <text class="stap-berg-tekst" x="46" y="174" text-anchor="middle">0</text>
-    <g class="stap-berg-vlag" transform="translate(160 34)"><line x1="0" y1="0" x2="0" y2="-20"/><path d="M0 -20 L15 -14.5 L0 -9 Z"/></g>
-    <text class="stap-berg-tekst" x="182" y="26">${stappenGetal(doel)}</text>
-    <circle class="stap-halo" cx="${punt[0].toFixed(1)}" cy="${punt[1].toFixed(1)}" r="12"/>
-    <circle class="stap-stip" cx="${punt[0].toFixed(1)}" cy="${punt[1].toFixed(1)}" r="6"/></svg>`;
+    <circle class="sp-start" cx="38" cy="178" r="4.5"/>
+    <text class="sp-berg-tekst" x="38" y="196" text-anchor="middle">0</text>
+    <g class="sp-berg-vlag" transform="translate(170 28)"><line x1="0" y1="0" x2="0" y2="-22"/><path d="M0 -22 L17 -16 L0 -10 Z"/></g>
+    <text class="sp-berg-tekst" x="196" y="14">${stappenGetal(doel)}</text>
+    <circle class="sp-halo" cx="${punt[0].toFixed(1)}" cy="${punt[1].toFixed(1)}" r="13"/>
+    <circle class="sp-stip" cx="${punt[0].toFixed(1)}" cy="${punt[1].toFixed(1)}" r="6.5"/></svg>`;
 }
 
 function stappenTracker(aantal, doel) {
   const deel = aantal / doel;
   const over = aantal >= doel ? `${stappenGetal(aantal - doel)} boven je doel` : `nog ${stappenGetal(doel - aantal)} te gaan`;
-  return `<div class="stap-tracker${deel >= 1 ? ' vol' : ''}" role="img" aria-label="${stappenGetal(aantal)} van ${stappenGetal(doel)} stappen, ${Math.round(deel * 100)} procent">
+  return `<div class="sp-tracker${deel >= 1 ? ' vol' : ''}" role="img" aria-label="${stappenGetal(aantal)} van ${stappenGetal(doel)} stappen, ${Math.round(deel * 100)} procent">
     ${stappenBerg(Math.min(1, deel), doel)}
-    <div class="stap-getal"><strong>${stappenGetal(aantal)}</strong><span>van ${stappenGetal(doel)} · ${Math.round(deel * 100)}%</span></div>
-    <p class="stap-nog">${deel >= 1 ? ico('trophy') : ''}${over}</p></div>`;
+    <div class="sp-getal"><strong>${stappenGetal(aantal)}</strong><span>van ${stappenGetal(doel)} · ${Math.round(deel * 100)}%</span></div>
+    <p class="sp-nog">${deel >= 1 ? ico('trophy') : ''}${over}</p></div>`;
 }
 
 // De laatste zeven dagen als staafjes; een streep laat het doel zien
@@ -390,9 +389,9 @@ function stappenWeek() {
   const doel = stappenDoel();
   const dagen = Array.from({ length: 7 }, (_, i) => vandaag - 6 + i);
   const max = Math.max(doel * 1.15, ...dagen.map((d) => stappenAantal(stappenIso(d))));
-  return `<div class="stap-week" style="--doel:${(doel / max * 100).toFixed(1)}%">${dagen.map((d) => {
+  return `<div class="sp-week" style="--doel:${(doel / max * 100).toFixed(1)}%">${dagen.map((d) => {
     const n = stappenAantal(stappenIso(d));
-    return `<div class="stap-dagbalk${n >= doel ? ' gehaald' : ''}"><span class="stap-balk" style="height:${(n / max * 100).toFixed(1)}%"></span><span class="stap-dagnaam">${DAGEN[weekdag(d)]}</span></div>`;
+    return `<div class="sp-dagbalk${n >= doel ? ' gehaald' : ''}"><span class="sp-balk" style="height:${(n / max * 100).toFixed(1)}%"></span><span class="sp-dagnaam">${DAGEN[weekdag(d)]}</span></div>`;
   }).join('')}</div>`;
 }
 
@@ -409,21 +408,21 @@ function stappenKalender() {
     const klasse = nr > vandaag ? 'later' : n >= stappenDoel() ? 'gehaald' : heeftData(iso) ? 'onder' : 'leeg';
     if (klasse === 'gehaald') gehaald++;
     const label = `${i + 1} ${MAANDEN_LANG[m]}: ${klasse === 'later' ? 'nog niet geweest' : `${stappenGetal(n)} stappen${klasse === 'gehaald' ? ', doel gehaald' : ''}`}`;
-    cellen += `<button type="button" class="stap-cel ${klasse}${nr === vandaag ? ' vandaag' : ''}${stappenWeergave.dag === iso ? ' gekozen' : ''}" data-stdag="${iso}" aria-label="${esc(label)}">${klasse === 'gehaald' ? ico('check') : i + 1}</button>`;
+    cellen += `<button type="button" class="sp-cel ${klasse}${nr === vandaag ? ' vandaag' : ''}${stappenWeergave.dag === iso ? ' gekozen' : ''}" data-stdag="${iso}" aria-label="${esc(label)}">${klasse === 'gehaald' ? ico('check') : i + 1}</button>`;
   }
   const gekozen = stappenWeergave.dag;
   const detail = gekozen && gekozen.slice(0, 7) === `${j}-${String(m + 1).padStart(2, '0')}`
-    ? `<p class="stap-dagregel"><strong>${lang(dagNr(gekozen))}</strong> · ${stappenGetal(stappenAantal(gekozen))} stappen${stappenGehaald(gekozen) ? ' · doel gehaald' : ''}</p>` : '';
-  return `<div class="kaart stap-kaart">
-    <div class="stap-maandkop"><button type="button" class="icoknop" data-stmaand="-1" aria-label="Vorige maand">${ico('chevronLeft')}</button>
-      <h2 class="stap-titel">${MAANDEN_LANG[m]} ${j}<span class="sub"> · ${gehaald} ${gehaald === 1 ? 'dag' : 'dagen'} gehaald</span></h2>
+    ? `<p class="sp-dagregel"><strong>${lang(dagNr(gekozen))}</strong> · ${stappenGetal(stappenAantal(gekozen))} stappen${stappenGehaald(gekozen) ? ' · doel gehaald' : ''}</p>` : '';
+  return `<div class="kaart sp-kaart">
+    <div class="sp-maandkop"><button type="button" class="icoknop" data-stmaand="-1" aria-label="Vorige maand">${ico('chevronLeft')}</button>
+      <h2 class="sp-titel">${MAANDEN_LANG[m]} ${j}<span class="sub"> · ${gehaald} ${gehaald === 1 ? 'dag' : 'dagen'} gehaald</span></h2>
       <button type="button" class="icoknop" data-stmaand="1" aria-label="Volgende maand">${ico('chevronRight')}</button></div>
-    <div class="stap-weekdagen" aria-hidden="true">${DAGEN.map((d) => `<span>${d}</span>`).join('')}</div>
-    <div class="stap-raster">${cellen}</div>${detail}</div>`;
+    <div class="sp-weekdagen" aria-hidden="true">${DAGEN.map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="sp-raster">${cellen}</div>${detail}</div>`;
 }
 
 function stappenUitleg() {
-  return `<ol class="stap-uitleg">
+  return `<ol class="sp-uitleg">
     <li>Maak in <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> een project en zet de <strong>Google Health API</strong> aan.</li>
     <li>Kies bij <em>Google Auth Platform</em> het type <strong>Extern</strong>, laat de status op <strong>Testen</strong> staan en voeg je eigen Google-account toe als testgebruiker. Voeg bij Toegangsbereiken <code>${esc(STAPPEN_SCOPE)}</code> toe.</li>
     <li>Maak bij Clients een <strong>OAuth-client-ID</strong> van het type <em>Webtoepassing</em>. Zet bij 'Geautoriseerde JavaScript-bronnen' <code>${esc(location.origin)}</code> en bij 'Geautoriseerde omleidings-URI's' <code>${esc(stappenRedirect())}</code>.</li>
@@ -447,30 +446,30 @@ function tekenStappen() {
 
   $('view-stappen').innerHTML = `
     ${paginaKop('Stappen', `Doel ${stappenGetal(doel)} per dag`, 31)}
-    <div class="stap-raster-pagina">
-      <div class="kaart stap-hoofd">
+    <div class="sp-raster-pagina">
+      <div class="kaart sp-hoofd">
         ${stappenTracker(n, doel)}
-        <p class="sub stap-status" aria-live="polite">${esc(stappenStatus())}</p>
+        <p class="sub sp-status" aria-live="polite">${esc(stappenStatus())}</p>
         ${hoofdKnop}
       </div>
-      <div class="stap-tegels">
-        <div class="kaart stap-tegel"><span class="label">${ico('flame')}Reeks</span><strong>${huidig}</strong><span class="sub">dagen op rij · beste ${beste}</span></div>
-        <div class="kaart stap-tegel"><span class="label">${ico('calendar')}Deze maand</span><strong>${dezeMaand}</strong><span class="sub">${dezeMaand === 1 ? 'dag' : 'dagen'} gehaald</span></div>
+      <div class="sp-tegels">
+        <div class="kaart sp-tegel"><span class="label">${ico('flame')}Reeks</span><strong>${huidig}</strong><span class="sub">dagen op rij · beste ${beste}</span></div>
+        <div class="kaart sp-tegel"><span class="label">${ico('calendar')}Deze maand</span><strong>${dezeMaand}</strong><span class="sub">${dezeMaand === 1 ? 'dag' : 'dagen'} gehaald</span></div>
       </div>
-      <div class="kaart stap-kaart"><h2 class="stap-titel">Laatste 7 dagen</h2>${stappenWeek()}</div>
+      <div class="kaart sp-kaart"><h2 class="sp-titel">Laatste 7 dagen</h2>${stappenWeek()}</div>
       ${stappenKalender()}
-      <div class="kaart stap-kaart"><h2 class="stap-titel">Badges<span class="sub"> · ${behaald} van ${badges.length}</span></h2>
-        <div class="stap-badges">${badges.map((b) => `<div class="stap-badge${b.behaald ? ' behaald' : ''}" title="${esc(b.tekst)}">
-          <span class="stap-badge-ico">${ico(b.icoon)}</span><strong>${esc(b.titel)}</strong>
+      <div class="kaart sp-kaart"><h2 class="sp-titel">Badges<span class="sub"> · ${behaald} van ${badges.length}</span></h2>
+        <div class="sp-badges">${badges.map((b) => `<div class="sp-badge${b.behaald ? ' behaald' : ''}" title="${esc(b.tekst)}">
+          <span class="sp-badge-ico">${ico(b.icoon)}</span><strong>${esc(b.titel)}</strong>
           <span class="sub">${b.behaald ? (b.datum ? kort(dagNr(b.datum), false) : 'Behaald') : `${stappenGetal(Math.min(b.waarde, b.doel))} / ${stappenGetal(b.doel)}`}</span></div>`).join('')}</div></div>
-      <details class="kaart stap-kaart stap-instel"${s.clientId || worker ? '' : ' open'}><summary class="stap-titel">Instellingen</summary>
-        <label class="stap-veldlabel">Dagdoel (stappen)<input id="stDoel" class="veld" inputmode="numeric" value="${doel}" aria-label="Dagdoel in stappen"></label>
-        ${worker ? '' : `<label class="stap-veldlabel">Google client-ID<input id="stClient" class="veld" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(s.clientId || '')}" placeholder="123456-abc.apps.googleusercontent.com"></label>`}
+      <details class="kaart sp-kaart sp-instel"${s.clientId || worker ? '' : ' open'}><summary class="sp-titel">Instellingen</summary>
+        <label class="sp-veldlabel">Dagdoel (stappen)<input id="stDoel" class="veld" inputmode="numeric" value="${doel}" aria-label="Dagdoel in stappen"></label>
+        ${worker ? '' : `<label class="sp-veldlabel">Google client-ID<input id="stClient" class="veld" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(s.clientId || '')}" placeholder="123456-abc.apps.googleusercontent.com"></label>`}
         <button class="knop" type="button" data-stact="opslaan">Opslaan</button>
         <p class="sub">${esc(meldingStatus)} Je krijgt een melding zodra je doel of een badge is behaald, op het moment dat de app de stappen ophaalt.</p>
         ${'Notification' in window && Notification.permission === 'default' ? `<button class="knop" type="button" data-stact="melding">${ico('bell')}Meldingen aanzetten</button>` : ''}
-        <label class="stap-schakel"><input type="checkbox" id="stMelding" data-stact="meldingschakel"${s.melding === false ? '' : ' checked'}> Meldingen van deze app gebruiken</label>
-        ${worker ? `<p class="sub">Je koppelt via je Worker (dezelfde als bij Garmin). Zo blijf je verbonden en krijg je ook een melding als de app dicht is${staat.herinnering && staat.herinnering.aan ? '.' : ', maar dan moet je wel de herinnering aanzetten in het menu onder Herinneringen.'}</p>` : `<p class="stap-subkop">Zo koppel je Google Health</p>${stappenUitleg()}`}
+        <label class="sp-schakel"><input type="checkbox" id="stMelding" data-stact="meldingschakel"${s.melding === false ? '' : ' checked'}> Meldingen van deze app gebruiken</label>
+        ${worker ? `<p class="sub">Je koppelt via je Worker (dezelfde als bij Garmin). Zo blijf je verbonden en krijg je ook een melding als de app dicht is${staat.herinnering && staat.herinnering.aan ? '.' : ', maar dan moet je wel de herinnering aanzetten in het menu onder Herinneringen.'}</p>` : `<p class="sp-subkop">Zo koppel je Google Health</p>${stappenUitleg()}`}
         ${s.clientId || worker ? '<button class="knop gevaar" type="button" data-stact="ontkoppel">Ontkoppelen en stappen wissen</button>' : ''}
       </details>
     </div>`;
