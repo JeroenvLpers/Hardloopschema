@@ -26,7 +26,7 @@ const STAPPEN_PAUZE = 5 * 60 * 1000; // vanzelf verversen: hooguit elke 5 minute
 const STAPPEN_EERSTE_DAGEN = 90;     // bij de eerste keer zoveel dagen terug ophalen
 const STAPPEN_DAGEN_VERVOLG = 14;    // daarna steeds de laatste twee weken (Google corrigeert soms achteraf)
 
-const STAPPEN_VERSIE = 'v33'; // laat in de technische details zien welke versie van dit bestand draait
+const STAPPEN_VERSIE = 'v34'; // laat in de technische details zien welke versie van dit bestand draait
 
 let stappenBezig = false;
 let stappenWeergave = { maand: null, dag: null }; // getoonde maand [jaar, maand 0-11] en aangetikte dag
@@ -57,7 +57,7 @@ async function stappenWorker(pad, opties = {}) {
   const r = await fetch(g.url + pad, { ...opties, headers: { Authorization: `Bearer ${g.token}`, 'Content-Type': 'application/json' } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const fout = new Error(j.fout || `De Worker gaf fout ${r.status}.`);
+    const fout = new Error((j.fout || `De Worker gaf fout ${r.status}.`) + (j.detail ? ` (${j.detail})` : ''));
     fout.code = j.code;
     throw fout;
   }
