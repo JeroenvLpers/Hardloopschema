@@ -1910,6 +1910,7 @@ function openMenu() {
   $('garminUrl').value = (staat.garmin && staat.garmin.url) || '';
   $('garminToken').value = (staat.garmin && staat.garmin.token) || '';
   tekenGarmin();
+  tekenStappenMenu(); // zie stappen.js
   tekenHerinnering();
   tekenHartslagCalc();
   $('plekken').innerHTML = Object.keys(schema.routes || {}).map((k) => `<option value="${esc(k)}">`).join('');
@@ -1929,6 +1930,7 @@ function tekenInstellingenWaarden() {
     dagen: gekozenDagen().map((d) => DAGEN[d - 1]).join(', '),
     plek: plek() || 'Niet ingesteld',
     garmin: garminKlaar() ? 'Verbonden' : 'Niet gekoppeld',
+    stappen: stappenWaarde(),
     herinnering: staat.herinnering && staat.herinnering.aan ? `Aan · ${staat.herinnering.tijd}` : 'Uit',
     vorm: `${staat.ontwerp === 'modular' ? 'Modular' : 'Klassiek'} · ${staat.thema === 'donker' ? 'Donker' : 'Licht'}`,
   };

@@ -26,8 +26,6 @@ const STAPPEN_PAUZE = 5 * 60 * 1000; // vanzelf verversen: hooguit elke 5 minute
 const STAPPEN_EERSTE_DAGEN = 90;     // bij de eerste keer zoveel dagen terug ophalen
 const STAPPEN_DAGEN_VERVOLG = 14;    // daarna steeds de laatste twee weken (Google corrigeert soms achteraf)
 
-const STAPPEN_VERSIE = 'v34'; // laat in de technische details zien welke versie van dit bestand draait
-
 let stappenBezig = false;
 let stappenWeergave = { maand: null, dag: null }; // getoonde maand [jaar, maand 0-11] en aangetikte dag
 
@@ -167,7 +165,7 @@ async function stappenSync() {
       try {
         Object.assign(nieuw, (await stappenWorker(`/stappen?van=${stappenIso(van)}&tot=${stappenIso(vandaag)}`)).dagen);
         s.workerStatus = 'ja';
-        await stappenDoorgeven().catch(() => {}); // lukt dit niet, dan volgende keer weer
+        stappenDoorgeven().catch(() => {}); // niet afwachten: lukt dit niet (of is er geen service worker), dan volgende keer weer
       } catch (e) {
         if (e.code === 'niet-verbonden' || e.code === 'verlopen') s.workerStatus = 'nee';
         throw e;
@@ -298,6 +296,7 @@ async function stappenMelding(titel, tekst, tag, systeem = true) {
 /* ---------- Tekenen ---------- */
 
 const tekenStappenAlsOpen = () => {
+  if (menu.open) tekenStappenMenu();
   const el = $('view-stappen');
   // Niet opnieuw tekenen terwijl je in een veld typt, anders is je invoer weg
   if (ui.pagina === 'stappen' && !(el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) tekenStappen();
@@ -380,7 +379,7 @@ function tekenStappen() {
   const verbonden = stappenVerbonden();
   const worker = stappenViaWorker();
   const hoofdKnop = !worker && !s.clientId ? '' : worker && s.workerStatus === undefined ? '' : verbonden
-    ? `<button class="knop" type="button" data-stact="sync"${stappenBezig ? ' disabled' : ''}>${ico('refresh')}Nu bijwerken</button>`
+    ? ''
     : `<button class="knop primair" type="button" data-stact="verbind">${ico('link')}${s.token || s.workerStatus === 'nee' && s.laatst ? 'Verbind opnieuw' : 'Verbind met Google Health'}</button>`;
   const meldingStatus = !('Notification' in window) ? 'Meldingen worden hier niet ondersteund.'
     : Notification.permission === 'granted' ? 'Meldingen staan aan.' : Notification.permission === 'denied' ? 'Meldingen zijn geblokkeerd in de instellingen van je telefoon.' : 'Meldingen staan nog uit.';
@@ -410,19 +409,31 @@ function tekenStappen() {
         <p class="sub">${esc(meldingStatus)} Je krijgt een melding zodra je doel of een badge is behaald, op het moment dat de app de stappen ophaalt.</p>
         ${'Notification' in window && Notification.permission === 'default' ? `<button class="knop" type="button" data-stact="melding">${ico('bell')}Meldingen aanzetten</button>` : ''}
         <label class="stap-schakel"><input type="checkbox" id="stMelding" data-stact="meldingschakel"${s.melding === false ? '' : ' checked'}> Meldingen van deze app gebruiken</label>
-        <p class="stap-subkop">Technische details</p>
-        <pre class="stap-log">Versie ${STAPPEN_VERSIE} · ${worker ? `Worker, status: ${s.workerStatus || 'onbekend'}` : 'rechtstreeks'}
-${esc((s.log || []).join('\n') || 'Nog niets vastgelegd.')}</pre>
         ${worker ? `<p class="sub">Je koppelt via je Worker (dezelfde als bij Garmin). Zo blijf je verbonden en krijg je ook een melding als de app dicht is${staat.herinnering && staat.herinnering.aan ? '.' : ', maar dan moet je wel de herinnering aanzetten in het menu onder Herinneringen.'}</p>` : `<p class="stap-subkop">Zo koppel je Google Health</p>${stappenUitleg()}`}
         ${s.clientId || worker ? '<button class="knop gevaar" type="button" data-stact="ontkoppel">Ontkoppelen en stappen wissen</button>' : ''}
       </details>
     </div>`;
 }
 
+/* ---------- Instellingen in het menu (onder Garmin) ---------- */
+
+const stappenWaarde = () => (stappenVerbonden() ? 'Verbonden' : stappenViaWorker() || stap().clientId ? 'Niet verbonden' : 'Niet gekoppeld');
+
+function tekenStappenMenu() {
+  const verbonden = stappenVerbonden();
+  $('stappenStatus').textContent = stappenStatus();
+  $('stappenSync').hidden = !verbonden;
+  $('stappenSync').disabled = stappenBezig;
+  $('stappenVerbind').hidden = verbonden || !(stappenViaWorker() || stap().clientId);
+  document.querySelectorAll('[data-waarde="stappen"]').forEach((el) => { el.textContent = stappenWaarde(); });
+}
+
 /* ---------- Knoppen ---------- */
 
 function stappenInit() {
   stappenOpvangen();
+  $('stappenSync').onclick = () => { stap().poging = 0; stappenSync(); };
+  $('stappenVerbind').onclick = () => stappenVerbind();
   $('view-stappen').addEventListener('click', (e) => {
     const knop = e.target.closest('[data-stact],[data-stdag],[data-stmaand]');
     if (!knop) return;
