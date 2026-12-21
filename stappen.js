@@ -26,6 +26,8 @@ const STAPPEN_PAUZE = 5 * 60 * 1000; // vanzelf verversen: hooguit elke 5 minute
 const STAPPEN_EERSTE_DAGEN = 90;     // bij de eerste keer zoveel dagen terug ophalen
 const STAPPEN_DAGEN_VERVOLG = 14;    // daarna steeds de laatste twee weken (Google corrigeert soms achteraf)
 
+const STAPPEN_VERSIE = 'v33'; // laat in de technische details zien welke versie van dit bestand draait
+
 let stappenBezig = false;
 let stappenWeergave = { maand: null, dag: null }; // getoonde maand [jaar, maand 0-11] en aangetikte dag
 
@@ -73,6 +75,12 @@ async function stappenDoorgeven() {
   await (await caches.open(HERINNERING_META)).put(reg.scope + 'stappen-worker', new Response(JSON.stringify({ url: staat.garmin.url, token: staat.garmin.token })));
 }
 const stappenRedirect = () => location.origin + location.pathname;
+// Korte logregels voor de technische details, zodat een koppeling die niet werkt te volgen is (bewaard: de laatste 12)
+function stappenLog(tekst) {
+  const s = stap();
+  const tijd = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
+  s.log = [...(Array.isArray(s.log) ? s.log : []), `${tijd} ${tekst}`].slice(-12);
+}
 const stappenIso = (nr) => datumVan(nr).toISOString().slice(0, 10);
 
 /* ---------- Inloggen bij Google ---------- */
@@ -81,7 +89,7 @@ async function stappenVerbind() {
   const s = stap();
   if (stappenViaWorker()) {
     try { location.href = (await stappenWorker('/google/verbind?terug=' + encodeURIComponent(stappenRedirect()))).url; }
-    catch (e) { s.fout = e.message; bewaar(); tekenStappen(); }
+    catch (e) { s.fout = e.message; stappenLog(`verbinden mislukt: ${e.message}`); bewaar(); tekenStappen(); }
     return;
   }
   if (!s.clientId) return;
@@ -97,6 +105,7 @@ async function stappenVerbind() {
 // Komt de pagina terug van Google, dan staat de sleutel (of een foutmelding) in het adres. Dit moet
 // gebeuren voordat de routing het adres leest, daarom wordt het aan het begin van app.js aangeroepen.
 function stappenOpvangen() {
+  if (/^#(stappen|.*(access_token|error)=)/.test(location.hash)) stappenLog(`geopend met adres ${location.pathname}${location.hash.replace(/access_token=[^&]+/, 'access_token=…')}`);
   if (location.hash === '#stappen-geweigerd') { // je Worker stuurt je hierheen als je bij Google op 'Annuleren' tikte
     stap().fout = 'Je hebt geen toestemming gegeven.';
     bewaar();
@@ -177,9 +186,11 @@ async function stappenSync() {
     }
     s.laatst = Date.now();
     delete s.fout;
+    stappenLog(`${Object.keys(nieuw).length} dagen opgehaald`);
     stappenControleer();
   } catch (e) {
     s.fout = e && e.message ? e.message : 'Ophalen mislukt.';
+    stappenLog(`ophalen mislukt: ${s.fout}`);
   } finally {
     stappenBezig = false;
     bewaar();
@@ -193,7 +204,17 @@ async function stappenAuto() {
   const s = stap();
   if (stappenViaWorker() && s.workerStatus !== 'ja') {
     if (stappenBezig) return;
-    try { s.workerStatus = (await stappenWorker('/google/status')).verbonden ? 'ja' : 'nee'; } catch (e) { return; }
+    try {
+      s.workerStatus = (await stappenWorker('/google/status')).verbonden ? 'ja' : 'nee';
+      stappenLog(`status van de Worker: ${s.workerStatus === 'ja' ? 'verbonden' : 'niet verbonden'}`);
+    } catch (e) {
+      stappenLog(`status ophalen mislukt: ${e.message}`);
+      s.fout = `Je Worker is niet bereikt: ${e.message}`;
+      bewaar();
+      tekenStappenAlsOpen();
+      return;
+    }
+    delete s.fout;
     bewaar();
     if (s.workerStatus === 'ja') { s.poging = 0; stappenSync(); } else tekenStappenAlsOpen();
     return;
@@ -389,6 +410,9 @@ function tekenStappen() {
         <p class="sub">${esc(meldingStatus)} Je krijgt een melding zodra je doel of een badge is behaald, op het moment dat de app de stappen ophaalt.</p>
         ${'Notification' in window && Notification.permission === 'default' ? `<button class="knop" type="button" data-stact="melding">${ico('bell')}Meldingen aanzetten</button>` : ''}
         <label class="stap-schakel"><input type="checkbox" id="stMelding" data-stact="meldingschakel"${s.melding === false ? '' : ' checked'}> Meldingen van deze app gebruiken</label>
+        <p class="stap-subkop">Technische details</p>
+        <pre class="stap-log">Versie ${STAPPEN_VERSIE} · ${worker ? `Worker, status: ${s.workerStatus || 'onbekend'}` : 'rechtstreeks'}
+${esc((s.log || []).join('\n') || 'Nog niets vastgelegd.')}</pre>
         ${worker ? `<p class="sub">Je koppelt via je Worker (dezelfde als bij Garmin). Zo blijf je verbonden en krijg je ook een melding als de app dicht is${staat.herinnering && staat.herinnering.aan ? '.' : ', maar dan moet je wel de herinnering aanzetten in het menu onder Herinneringen.'}</p>` : `<p class="stap-subkop">Zo koppel je Google Health</p>${stappenUitleg()}`}
         ${s.clientId || worker ? '<button class="knop gevaar" type="button" data-stact="ontkoppel">Ontkoppelen en stappen wissen</button>' : ''}
       </details>
