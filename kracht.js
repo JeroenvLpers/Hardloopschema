@@ -22,7 +22,18 @@ const krachtUi = {
   statOef: null,        // oefening in de voortgangsgrafiek
   statMaat: 'e1rm',     // e1rm | gewicht | volume
   verborgen: false,     // true: je bent tijdens een training terug naar het dashboard gegaan
-  rust: null,           // lopende rusttimer: { eind (ms), totaal (sec) }
+  // lopende rusttimer: { eind (ms), totaal (sec) }. Staat in de opgeslagen data (k.rustLoop), zodat hij een herlaad van de app overleeft.
+  get rust() {
+    const k = typeof staat !== 'undefined' && staat && staat.kracht;
+    const r = k && k.rustLoop;
+    return r && r.eind > Date.now() - 300000 ? r : null; // een timer die al ruim voorbij is, is niet meer van belang
+  },
+  set rust(v) {
+    const k = typeof staat !== 'undefined' && staat && staat.kracht;
+    if (!k) return;
+    if (v) k.rustLoop = v; else delete k.rustLoop;
+    if (typeof bewaar === 'function') bewaar();
+  },
 };
 
 // Elk tabblad heeft een eigen adres, zodat de terugknop werkt. In app.js horen ze allemaal bij de pagina 'kracht'.
@@ -231,6 +242,7 @@ function startRust(sec = kr().rust) {
  */
 const rustAlarmMogelijk = () => typeof garminKlaar === 'function' && garminKlaar() && !!(staat.herinnering && staat.herinnering.aan);
 function rustAlarmZet() {
+  if (typeof bewaar === 'function') bewaar(); // de timer zelf mee opslaan (eind kan in-place zijn aangepast)
   if (!rustAlarmMogelijk()) return;
   const r = krachtUi.rust;
   const sec = r ? Math.round((r.eind - Date.now()) / 1000) : 0;
@@ -482,7 +494,8 @@ function zetSetKlaar(i, j) {
     s.klaar = true;
     const nieuw = setRecordsVan(o)[j];
     if (nieuw.length) toast('Nieuw record!', `${vindOef(o.id).naam}: ${nieuw.map((x) => RECORD_NAAM[x].toLowerCase()).join(', ')}`);
-    startRust();
+    // Loopt de timer nog, dan blijft hij gewoon doorlopen: een vinkje (ook weghalen en weer aanvinken) start hem niet opnieuw
+    if (!(krachtUi.rust && krachtUi.rust.eind > Date.now())) startRust();
     if (typeof tril === 'function') tril(8);
   } else {
     s.klaar = false;
