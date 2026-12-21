@@ -2058,3 +2058,58 @@ ul.k-hist-sets > li { padding: 8px 0; border-top: 1px solid var(--rand); display
 .st-app .st-pijl .ico { width: 18px; height: 18px; }
 @media (min-width: 960px) { body.startpagina { padding-left: 0; } }
 .st-app .sub strong { font-size: inherit; font-weight: 700; color: var(--tekst); }
+
+/* ===== Stappen (stappen.js) ===== */
+.st-app.st-breed { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; align-items: center; min-height: 0; }
+.st-app.st-breed .st-tekst { display: grid; gap: 2px; }
+.st-app.st-breed .st-pijl { margin-top: 0; }
+.stap-raster-pagina { display: grid; gap: 12px; }
+.stap-hoofd { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.stap-hoofd .knop { width: 100%; }
+.stap-ring { position: relative; width: 190px; height: 190px; }
+.stap-ring svg { width: 100%; height: 100%; display: block; }
+.stap-baan { fill: none; stroke: var(--kaart-2); stroke-width: 10; }
+.stap-voortgang { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.stap-ring.vol .stap-voortgang { stroke: var(--accent); }
+.stap-midden { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.stap-midden strong { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+.stap-midden span { font-size: 13px; color: var(--tekst-2); }
+.stap-tegels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stap-tegel { display: grid; gap: 4px; }
+.stap-tegel strong { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+.stap-kaart { display: grid; gap: 12px; }
+.stap-titel { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+.stap-titel .sub { font-weight: 500; }
+.stap-week { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 120px; }
+.stap-week::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(18px + (100% - 18px) * var(--doel) / 100); border-top: 1px dashed var(--tekst-3); }
+.stap-dagbalk { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 4px; }
+.stap-balk { align-self: end; width: 100%; max-width: 28px; min-height: 2px; background: var(--kaart-2); border-radius: 4px 4px 0 0; }
+.stap-dagbalk.gehaald .stap-balk { background: var(--accent); }
+.stap-dagnaam { font-size: 11px; color: var(--tekst-3); }
+.stap-maandkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stap-weekdagen, .stap-raster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.stap-weekdagen span { text-align: center; font-size: 11px; color: var(--tekst-3); }
+.stap-cel { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--rand); background: transparent; color: var(--tekst-2); font: inherit; font-size: 13px; padding: 0; cursor: pointer; }
+.stap-cel .ico { width: 16px; height: 16px; }
+.stap-cel.gehaald { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stap-cel.onder { background: var(--kaart-2); }
+.stap-cel.later { opacity: .4; }
+.stap-cel.vandaag { outline: 2px solid var(--tekst); outline-offset: 1px; }
+.stap-cel.gekozen { box-shadow: 0 0 0 2px var(--tekst-2); }
+.stap-dagregel { margin: 0; font-size: 14px; color: var(--tekst-2); }
+.stap-dagregel strong { color: var(--tekst); }
+.stap-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stap-badge { display: grid; justify-items: center; gap: 4px; text-align: center; opacity: .5; }
+.stap-badge strong { font-size: 12px; line-height: 1.2; }
+.stap-badge .sub { font-size: 11px; }
+.stap-badge.behaald { opacity: 1; }
+.stap-badge-ico { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: var(--kaart-2); color: var(--tekst-3); }
+.stap-badge.behaald .stap-badge-ico { background: linear-gradient(145deg, #FFD76A, #E3A21A); color: #4A3200; }
+.stap-badge-ico .ico { width: 24px; height: 24px; }
+.stap-instel summary { cursor: pointer; }
+.stap-veldlabel { display: grid; gap: 6px; font-size: 13px; color: var(--tekst-2); margin-top: 12px; }
+.stap-schakel { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.stap-subkop { font-weight: 800; margin: 12px 0 0; }
+.stap-uitleg { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; color: var(--tekst-2); line-height: 1.45; }
+.stap-uitleg code { word-break: break-all; font-size: 12px; color: var(--tekst); }
+.stap-uitleg a { color: var(--accent); }

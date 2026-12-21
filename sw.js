@@ -2,12 +2,12 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v28';
+const CACHE = 'hardloopschema-v29';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
   './', 'index.html', 'style.css', 'modular.css', 'app.js', 'schema.json', 'manifest.json',
-  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'wrapped.js', 'herinnering.js', 'aanpassen.js', 'voortgang.js', 'extra.js', 'hartslag.js', 'krachtdata.js', 'kracht.js', 'dashboard.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'badge-96.png',
+  'iconen.js', 'kunst.js', 'grafieken.js', 'fit.js', 'garmin.js', 'wrapped.js', 'herinnering.js', 'aanpassen.js', 'voortgang.js', 'extra.js', 'hartslag.js', 'krachtdata.js', 'kracht.js', 'stappen.js', 'dashboard.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'badge-96.png',
 ];
 
 self.addEventListener('install', (e) => {

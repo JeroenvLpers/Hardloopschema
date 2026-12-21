@@ -226,6 +226,7 @@ function herstel(s) {
   else delete s.aanpassingen;
   if (typeof s.plek !== 'string') delete s.plek;
   if (!isObject(s.garmin)) delete s.garmin;
+  if (!isObject(s.stappen)) delete s.stappen; // stappen uit Google Health, verder gecontroleerd in stappen.js
   if (!isObject(s.kracht)) delete s.kracht; // krachttraining, verder gecontroleerd in kracht.js
   return s;
 }
@@ -1379,14 +1380,14 @@ function routeBlok(t) {
 
 /* ---------- Tekenen en navigeren ---------- */
 
-const VIEWS = { start: 'view-start', home: 'view-home', schema: 'view-schema', stats: 'view-stats', kracht: 'view-kracht', race: 'view-race' };
+const VIEWS = { start: 'view-start', home: 'view-home', schema: 'view-schema', stats: 'view-stats', kracht: 'view-kracht', stappen: 'view-stappen', race: 'view-race' };
 // De krachttabbladen hebben elk een eigen adres (KRACHT_HASH in kracht.js), maar zijn samen één pagina
 const HASH = {
   '#start': 'start', '#home': 'home', '#schema': 'schema', '#statistieken': 'stats', '#wedstrijd': 'race',
-  '#kracht': 'kracht', '#kracht-oefeningen': 'kracht', '#kracht-historie': 'kracht', '#kracht-voortgang': 'kracht',
+  '#kracht': 'kracht', '#kracht-oefeningen': 'kracht', '#kracht-historie': 'kracht', '#kracht-voortgang': 'kracht', '#stappen': 'stappen',
 };
 // Welk onderdeel hoort bij een pagina? De navigatie onderaan toont alleen de items van het huidige onderdeel.
-const ONDERDEEL = { start: 'start', home: 'hardloop', schema: 'hardloop', stats: 'hardloop', race: 'hardloop', kracht: 'kracht' };
+const ONDERDEEL = { start: 'start', home: 'hardloop', schema: 'hardloop', stats: 'hardloop', race: 'hardloop', kracht: 'kracht', stappen: 'stappen' };
 
 function zetNavigatie() {
   const onderdeel = ONDERDEEL[ui.pagina];
@@ -1416,6 +1417,7 @@ function tekenPagina(nieuw = false) {
   else if (ui.pagina === 'schema') tekenSchema();
   else if (ui.pagina === 'race') tekenRace();
   else if (ui.pagina === 'kracht') tekenKracht(); // zie kracht.js
+  else if (ui.pagina === 'stappen') tekenStappen(); // zie stappen.js
   else tekenStats();
 }
 
@@ -2169,6 +2171,7 @@ function zetVandaag() {
 vulIconen();
 zetThema();
 krachtInit(); // luisteraars van de krachttraining (kracht.js)
+stappenInit(); // vangt de terugkeer van Google op en zet de knoppen van de stappenpagina (stappen.js)
 
 fetch('schema.json')
   .then((r) => r.json())
@@ -2179,6 +2182,7 @@ fetch('schema.json')
     race = dagNr(s.wedstrijd.datum);
     zetVandaag();    naarPagina();
     garminAuto();
+    stappenAuto();
     herinneringSync().catch(() => {});
 
     // Als de app openstaat en het wordt een nieuwe dag: bijwerken.
