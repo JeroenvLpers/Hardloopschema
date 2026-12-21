@@ -190,6 +190,7 @@ function rondAf() {
   }
   k.actief = null;
   krachtUi.rust = null;
+  rustAlarmZet();
   bewaar();
   krachtUi.sheet = { soort: 'klaar', id: w.id, routineNaam: routine ? routine.naam : null };
   tekenKracht();
@@ -200,6 +201,7 @@ function weggooien() {
   bevestig('Deze training weggooien? Alles wat je hebt ingevuld gaat verloren.', () => {
     kr().actief = null;
     krachtUi.rust = null;
+    rustAlarmZet();
     bewaar();
     tekenKracht();
   }, 'Weggooien');
@@ -216,8 +218,68 @@ function bewaarAlsRoutine(w) {
 /* ---------- Rusttimer ---------- */
 
 function startRust(sec = kr().rust) {
-  if (!sec) { krachtUi.rust = null; return; }
+  if (!sec) { krachtUi.rust = null; rustAlarmZet(); return; }
   krachtUi.rust = { eind: Date.now() + sec * 1000, totaal: sec };
+  rustGeluidKlaar();
+  rustAlarmZet();
+}
+
+/*
+ * Rustalarm als de app op de achtergrond staat. Een webapp mag dan zelf niets afspelen, dus vraagt de app de Worker
+ * (via Web Push, dezelfde als de trainingsherinnering) om op het einde van de rust een melding te sturen. Dat werkt
+ * alleen als Garmin/Worker is gekoppeld en de herinnering aanstaat. De service worker (sw.js) toont de melding.
+ */
+const rustAlarmMogelijk = () => typeof garminKlaar === 'function' && garminKlaar() && !!(staat.herinnering && staat.herinnering.aan);
+function rustAlarmZet() {
+  if (!rustAlarmMogelijk()) return;
+  const r = krachtUi.rust;
+  const sec = r ? Math.round((r.eind - Date.now()) / 1000) : 0;
+  // Zonder resterende tijd (of bij overslaan) annuleren; de melding die al staat ook weghalen
+  const aanvraag = sec >= 1
+    ? garminAanvraag(staat.garmin, '/push/rust', { methode: 'PUT', body: { seconden: sec } })
+    : garminAanvraag(staat.garmin, '/push/rust', { methode: 'DELETE' });
+  aanvraag.catch(() => { /* geen verbinding: dan blijft het bij de melding in de app */ });
+  if (sec >= 1) rustWorkerBewaar(); else rustMeldingWeg();
+}
+// De service worker moet het adres en wachtwoord van de Worker kunnen vinden om te checken of het een rustalarm was
+async function rustWorkerBewaar() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await (await caches.open('hardloopschema-meta')).put(reg.scope + 'rust-worker', new Response(JSON.stringify({ url: staat.garmin.url, token: staat.garmin.token })));
+  } catch (e) { /* geen service worker */ }
+}
+async function rustMeldingWeg() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    (await reg.getNotifications({ tag: 'rust' })).forEach((n) => n.close());
+  } catch (e) { /* niets te sluiten */ }
+}
+
+// Alarmtoon als de app open staat (op de achtergrond kan dat niet; dan is het de melding van de telefoon).
+// De audio wordt aangemaakt bij een tik (set afvinken), anders staat de browser geluid niet toe.
+let rustAudio = null;
+function rustGeluidKlaar() {
+  try {
+    if (!rustAudio) rustAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (rustAudio.state === 'suspended') rustAudio.resume();
+  } catch (e) { rustAudio = null; }
+}
+function rustAlarmGeluid() {
+  if (!rustAudio) return;
+  try {
+    const nu = rustAudio.currentTime;
+    // Drie dubbele piepjes, zoals een wekker
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      const t = nu + i * 0.7 + j * 0.16;
+      const osc = rustAudio.createOscillator(), gain = rustAudio.createGain();
+      osc.type = 'square'; osc.frequency.value = 1760;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc.connect(gain).connect(rustAudio.destination);
+      osc.start(t); osc.stop(t + 0.14);
+    }
+  } catch (e) { /* geen geluid */ }
 }
 
 function rustHtml() {
@@ -246,6 +308,8 @@ function krachtTik() {
     krachtUi.rust = null;
     vulRust();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    rustAlarmGeluid();
+    rustMeldingWeg();
     toast('Rust voorbij', 'Tijd voor je volgende set.');
   }
   const a = k.actief;
@@ -793,9 +857,9 @@ const ACTIES = {
     bewaar(); tekenKracht();
   },
   'set-klaar': (a, b) => zetSetKlaar(+a, +b),
-  'rust-min': () => { if (krachtUi.rust) { krachtUi.rust.eind -= 15000; vulRust(); } },
-  'rust-plus': () => { if (krachtUi.rust) { krachtUi.rust.eind += 15000; krachtUi.rust.totaal += 15; vulRust(); } },
-  'rust-weg': () => { krachtUi.rust = null; vulRust(); },
+  'rust-min': () => { if (krachtUi.rust) { krachtUi.rust.eind -= 15000; vulRust(); rustAlarmZet(); } },
+  'rust-plus': () => { if (krachtUi.rust) { krachtUi.rust.eind += 15000; krachtUi.rust.totaal += 15; vulRust(); rustAlarmZet(); } },
+  'rust-weg': () => { krachtUi.rust = null; vulRust(); rustAlarmZet(); },
 
   groep: (a) => { krachtUi.groep = a; tekenKracht(); },
   pickgroep: (a) => { krachtUi.sheet.groep = a; toonSheet(); },
