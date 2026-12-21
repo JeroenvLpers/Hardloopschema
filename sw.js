@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v29';
+const CACHE = 'hardloopschema-v30';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -37,7 +37,23 @@ const vandaagNL = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Ams
 const PLAN_SLEUTEL = () => self.registration.scope + 'herinnering-schema';
 const datumTekst = (iso) => new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
 
+// Stappenmelding: de Worker stuurt een lege push en zet de tekst klaar. Die halen we hier op met het adres en
+// wachtwoord die de app in META heeft gezet. Is er geen tekst, dan was het een gewone trainingsherinnering.
+async function stappenMelding() {
+  try {
+    const antwoord = await (await caches.open(META)).match(self.registration.scope + 'stappen-worker');
+    const w = antwoord ? await antwoord.json() : null;
+    if (!w) return false;
+    const r = await metLimiet(fetch(`${w.url}/stappen/melding`, { headers: { Authorization: `Bearer ${w.token}` } }), 5000);
+    const m = r.ok ? await r.json() : null;
+    if (!m || !m.titel) return false;
+    await self.registration.showNotification(m.titel, { body: m.tekst || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', data: { url: './#stappen' } });
+    return true;
+  } catch (fout) { return false; }
+}
+
 self.addEventListener('push', (e) => e.waitUntil((async () => {
+  if (await stappenMelding()) return;
   let titel = 'Training vandaag';
   let tekst = 'Open de app om je schema te bekijken.';
   try {
