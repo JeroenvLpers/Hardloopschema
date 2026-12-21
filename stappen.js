@@ -317,11 +317,70 @@ function stappenStatus() {
   return 'Bijgewerkt om ' + new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }).format(new Date(s.laatst)) + '.';
 }
 
-function stappenRing(aantal, doel) {
-  const deel = Math.min(1, aantal / doel), omtrek = 2 * Math.PI * 52;
-  return `<div class="stap-ring${deel >= 1 ? ' vol' : ''}" role="img" aria-label="${stappenGetal(aantal)} van ${stappenGetal(doel)} stappen">
-    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="stap-baan"/><circle cx="60" cy="60" r="52" class="stap-voortgang" stroke-dasharray="${(omtrek * deel).toFixed(1)} ${omtrek.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
-    <div class="stap-midden"><strong>${stappenGetal(aantal)}</strong><span>van ${stappenGetal(doel)}</span></div></div>`;
+/*
+ * De voortgang van vandaag in drie uitvoeringen; je kiest er zelf een (staat.stappen.tracker):
+ *  berg         een route naar de top, waar een stipje omhoog klimt en bovenaan een vlag wappert
+ *  voetstappen  tien voetstappen die zich vullen, elk 10% van je doel
+ *  blokjes      een blokje per 1.000 stappen
+ */
+const STAPPEN_TRACKERS = [['berg', 'Berg'], ['voetstappen', 'Voetstappen'], ['blokjes', 'Blokjes']];
+const stappenTrackerNaam = () => (STAPPEN_TRACKERS.some(([k]) => k === stap().tracker) ? stap().tracker : 'berg');
+
+// Het punt op een route (lijst van [x, y]) na 'deel' (0 tot 1) van de afgelegde lengte
+function stappenRoutePunt(punten, deel) {
+  const lengtes = punten.slice(1).map((p, i) => Math.hypot(p[0] - punten[i][0], p[1] - punten[i][1]));
+  let rest = Math.min(1, Math.max(0, deel)) * lengtes.reduce((a, b) => a + b, 0);
+  const tot = [punten[0]];
+  for (let i = 0; i < lengtes.length; i++) {
+    if (rest <= lengtes[i] || i === lengtes.length - 1) {
+      const f = lengtes[i] ? Math.min(1, rest / lengtes[i]) : 0;
+      tot.push([punten[i][0] + (punten[i + 1][0] - punten[i][0]) * f, punten[i][1] + (punten[i + 1][1] - punten[i][1]) * f]);
+      return { punt: tot[tot.length - 1], tot };
+    }
+    rest -= lengtes[i];
+    tot.push(punten[i + 1]);
+  }
+}
+
+function stappenTrackerBerg(deel) {
+  const route = [[14, 104], [52, 74], [70, 84], [108, 44], [128, 58], [176, 14]];
+  const { punt, tot } = stappenRoutePunt(route, deel);
+  const lijn = (l) => l.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+  const klaar = deel >= 1;
+  return `<svg class="stap-berg${klaar ? ' top' : ''}" viewBox="0 0 200 120" aria-hidden="true">
+    <path class="stap-berg-vorm" d="M0 120 L0 100 L52 62 L72 76 L108 32 L128 48 L176 4 L200 24 L200 120 Z"/>
+    <polyline class="stap-berg-route" points="${lijn(route)}"/>
+    <polyline class="stap-berg-gelopen" points="${lijn(tot)}"/>
+    <g class="stap-berg-vlag" transform="translate(176 14)"><line x1="0" y1="0" x2="0" y2="-14"/><path d="M0 -14 L11 -10 L0 -6 Z"/></g>
+    <circle class="stap-berg-stip" cx="${punt[0].toFixed(1)}" cy="${punt[1].toFixed(1)}" r="5"/></svg>`;
+}
+
+function stappenTrackerVoet(deel) {
+  const aantal = 10, gevuld = deel * aantal;
+  return `<div class="stap-voeten" aria-hidden="true">${Array.from({ length: aantal }, (_, i) => {
+    const v = Math.min(1, Math.max(0, gevuld - i));
+    return `<span class="stap-voet${v >= 1 ? ' vol' : ''}" style="--v:${v.toFixed(2)};--i:${i}">${ico('footprints')}</span>`;
+  }).join('')}</div>`;
+}
+
+function stappenTrackerBlokjes(aantal, doel) {
+  const blokken = Math.min(20, Math.max(4, Math.ceil(doel / 1000))), per = doel / blokken;
+  return `<div class="stap-blokken" style="--kol:${blokken > 10 ? Math.ceil(blokken / 2) : blokken}" aria-hidden="true">${Array.from({ length: blokken }, (_, i) => {
+    const v = Math.min(1, Math.max(0, (aantal - i * per) / per));
+    return `<span class="stap-blok${v >= 1 ? ' vol' : ''}" style="--v:${(v * 100).toFixed(0)}%"></span>`;
+  }).join('')}</div>`;
+}
+
+function stappenTracker(aantal, doel) {
+  const deel = aantal / doel, naam = stappenTrackerNaam();
+  const beeld = naam === 'berg' ? stappenTrackerBerg(deel) : naam === 'voetstappen' ? stappenTrackerVoet(deel) : stappenTrackerBlokjes(aantal, doel);
+  const over = aantal >= doel ? `${stappenGetal(aantal - doel)} boven je doel` : `nog ${stappenGetal(doel - aantal)} te gaan`;
+  return `<div class="stap-tracker stap-t-${naam}${deel >= 1 ? ' vol' : ''}" role="img" aria-label="${stappenGetal(aantal)} van ${stappenGetal(doel)} stappen, ${Math.round(deel * 100)} procent">
+    ${beeld}
+    <div class="stap-getal"><strong>${stappenGetal(aantal)}</strong><span>van ${stappenGetal(doel)} · ${Math.round(deel * 100)}%</span></div>
+    <p class="stap-nog">${deel >= 1 ? ico('trophy') : ''}${over}</p></div>
+    <div class="segment stap-keuze" role="group" aria-label="Weergave van de voortgang">${STAPPEN_TRACKERS.map(([k, l]) =>
+      `<button type="button" data-sttracker="${k}" aria-selected="${k === naam}">${l}</button>`).join('')}</div>`;
 }
 
 // De laatste zeven dagen als staafjes; een streep laat het doel zien
@@ -388,7 +447,7 @@ function tekenStappen() {
     ${paginaKop('Stappen', `Doel ${stappenGetal(doel)} per dag`, 31)}
     <div class="stap-raster-pagina">
       <div class="kaart stap-hoofd">
-        ${stappenRing(n, doel)}
+        ${stappenTracker(n, doel)}
         <p class="sub stap-status" aria-live="polite">${esc(stappenStatus())}</p>
         ${hoofdKnop}
       </div>
@@ -435,9 +494,10 @@ function stappenInit() {
   $('stappenSync').onclick = () => { stap().poging = 0; stappenSync(); };
   $('stappenVerbind').onclick = () => stappenVerbind();
   $('view-stappen').addEventListener('click', (e) => {
-    const knop = e.target.closest('[data-stact],[data-stdag],[data-stmaand]');
+    const knop = e.target.closest('[data-stact],[data-stdag],[data-stmaand],[data-sttracker]');
     if (!knop) return;
     const s = stap();
+    if (knop.dataset.sttracker) { s.tracker = knop.dataset.sttracker; bewaar(); return tekenStappen(); }
     if (knop.dataset.stdag) { stappenWeergave.dag = knop.dataset.stdag; return tekenStappen(); }
     if (knop.dataset.stmaand) {
       const [j, m] = stappenWeergave.maand || [new Date().getFullYear(), new Date().getMonth()];
