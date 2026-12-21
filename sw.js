@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v42';
+const CACHE = 'hardloopschema-v44';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -52,7 +52,29 @@ async function stappenMelding() {
   } catch (fout) { return false; }
 }
 
+// Rustalarm van de krachttraining: de Worker stuurt een lege push; we vragen of het een rustalarm was.
+// Staat de app open in beeld, dan speelt de app zelf de toon en tonen we niets. Anders een melding die blijft staan,
+// trilt en bij herhaling opnieuw afgaat. Het geluid is dat van het meldingskanaal (zie Android-instellingen van de app).
+async function rustMelding() {
+  try {
+    const antwoord = await (await caches.open(META)).match(self.registration.scope + 'rust-worker');
+    const w = antwoord ? await antwoord.json() : null;
+    if (!w) return false;
+    const r = await metLimiet(fetch(`${w.url}/push/rust/melding`, { headers: { Authorization: `Bearer ${w.token}` }, cache: 'no-store' }), 5000);
+    const m = r.ok ? await r.json() : null;
+    if (!m || !m.rust) return false;
+    const vensters = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (vensters.some((v) => v.visibilityState === 'visible')) return true;
+    await self.registration.showNotification('Rust voorbij', {
+      body: 'Tijd voor je volgende set.', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'rust', renotify: true,
+      requireInteraction: true, vibrate: [400, 150, 400, 150, 400, 150, 400], data: { url: './#kracht' },
+    });
+    return true;
+  } catch (fout) { return false; }
+}
+
 self.addEventListener('push', (e) => e.waitUntil((async () => {
+  if (await rustMelding()) return;
   if (await stappenMelding()) return;
   let titel = 'Training vandaag';
   let tekst = 'Open de app om je schema te bekijken.';
