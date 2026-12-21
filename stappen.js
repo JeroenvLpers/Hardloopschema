@@ -187,9 +187,18 @@ async function stappenSync() {
   }
 }
 
-// Bij openen en terugkomen in de app bijwerken, maar niet te vaak
-function stappenAuto() {
-  if ((stappenVerbonden() || (stappenViaWorker() && stap().workerStatus === undefined)) && Date.now() - (stap().poging || 0) > STAPPEN_PAUZE) stappenSync();
+// Bij openen en terugkomen in de app bijwerken, maar niet te vaak.
+// Via de Worker eerst kijken of Google verbonden is: net na het inloggen bij Google staat de app nog op 'niet verbonden'.
+async function stappenAuto() {
+  const s = stap();
+  if (stappenViaWorker() && s.workerStatus !== 'ja') {
+    if (stappenBezig) return;
+    try { s.workerStatus = (await stappenWorker('/google/status')).verbonden ? 'ja' : 'nee'; } catch (e) { return; }
+    bewaar();
+    if (s.workerStatus === 'ja') { s.poging = 0; stappenSync(); } else tekenStappenAlsOpen();
+    return;
+  }
+  if (stappenVerbonden() && Date.now() - (s.poging || 0) > STAPPEN_PAUZE) stappenSync();
 }
 
 /* ---------- Doel, reeksen en badges ---------- */
