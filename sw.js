@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v45';
+const CACHE = 'hardloopschema-v46';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -53,8 +53,8 @@ async function stappenMelding() {
 }
 
 // Rustalarm van de krachttraining: de Worker stuurt een lege push op het einde van de rust. De app heeft dat moment
-// vooraf in META gezet ('rust-plan'); komt de push rond dat moment, dan was het het rustalarm. Staat de app open in
-// beeld, dan speelt de app zelf de toon en tonen we niets. Anders een melding die blijft staan, trilt en bij herhaling
+// vooraf in META gezet ('rust-plan'); komt de push rond dat moment, dan was het het rustalarm. We tonen altijd een
+// melding (ook bij een open app) die blijft staan, trilt en bij herhaling
 // opnieuw afgaat. Het geluid is dat van het meldingskanaal (zie Android-instellingen van de app).
 async function rustMelding() {
   try {
@@ -66,8 +66,6 @@ async function rustMelding() {
     const nu = Date.now();
     if (nu < plan.eind - 20000 || nu > plan.eind + 180000) return false;
     await meta.delete(sleutel);
-    const vensters = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (vensters.some((v) => v.visibilityState === 'visible')) return true;
     await self.registration.showNotification('Rust voorbij', {
       body: 'Tijd voor je volgende set.', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'rust', renotify: true,
       requireInteraction: true, vibrate: [400, 150, 400, 150, 400, 150, 400], data: { url: './#kracht' },
