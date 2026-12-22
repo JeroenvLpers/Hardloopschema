@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v46';
+const CACHE = 'hardloopschema-v47';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -99,7 +99,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
   // 'icon' is de grote afbeelding; 'badge' is het kleine icoon in de statusbalk. Dat moet wit op transparant zijn,
   // anders maakt Android er een vierkantje van.
   await self.registration.showNotification(titel, {
-    body: tekst, icon: 'icon-192.png', badge: 'badge-96.png', tag: 'training', data: { url: './#home' },
+    body: tekst, icon: 'icon-192.png', badge: 'badge-96.png', tag: 'training', silent: true, data: { url: './#home' }, // stil: alleen het rustalarm laat de ringtone horen
   });
 })()));
 
