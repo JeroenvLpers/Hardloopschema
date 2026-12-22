@@ -245,11 +245,18 @@ function rustAlarmZet() {
   if (!rustAlarmMogelijk()) return;
   const r = krachtUi.rust;
   const sec = r ? Math.round((r.eind - Date.now()) / 1000) : 0;
+  // Het alarm dat de Worker nu voor ons heeft staan (zijn eindmoment), zodat hij dat bij een wijziging kan laten vervallen
+  const kk = kr(), oud = kk.rustAlarmEind || 0;
   // Zonder resterende tijd (of bij overslaan) annuleren; de melding die al staat ook weghalen
-  const aanvraag = sec >= 1
-    ? garminAanvraag(staat.garmin, '/push/rust', { methode: 'PUT', body: { seconden: sec } })
-    : garminAanvraag(staat.garmin, '/push/rust', { methode: 'DELETE' });
-  aanvraag.catch(() => { /* geen verbinding: dan blijft het bij de melding in de app */ });
+  if (sec >= 1) {
+    garminAanvraag(staat.garmin, '/push/rust', { methode: 'PUT', body: { seconden: sec, ...(oud ? { vervang: oud } : {}) } })
+      .then((antw) => antw.json()).then((d) => { if (d && d.eind) { kk.rustAlarmEind = d.eind; bewaar(); } })
+      .catch(() => { /* geen verbinding: dan blijft het bij de melding in de app */ });
+  } else if (oud) {
+    delete kk.rustAlarmEind;
+    bewaar();
+    garminAanvraag(staat.garmin, '/push/rust', { methode: 'DELETE', body: { eind: oud } }).catch(() => {});
+  }
   if (sec >= 1) rustPlanBewaar(Date.now() + sec * 1000); else { rustPlanBewaar(0); rustMeldingWeg(); }
 }
 // De service worker herkent het rustalarm aan dit moment (eind = 0 wist het)
