@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v49';
+const CACHE = 'hardloopschema-v51';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -56,16 +56,30 @@ async function stappenMelding() {
 // vooraf in META gezet ('rust-plan'); komt de push rond dat moment, dan was het het rustalarm. We tonen altijd een
 // melding (ook bij een open app) die blijft staan, trilt en bij herhaling
 // opnieuw afgaat. Het geluid is dat van het meldingskanaal (zie Android-instellingen van de app).
+// Logboekje van de laatste pushberichten (voor het blokje 'Laatste meldingen' in de app): wanneer kwam er wat binnen
+async function pushLog(soort, extra = '') {
+  try {
+    const meta = await caches.open(META);
+    const sl = self.registration.scope + 'push-log';
+    const a = await meta.match(sl);
+    const lijst = a ? await a.json() : [];
+    lijst.unshift({ t: Date.now(), soort, extra });
+    await meta.put(sl, new Response(JSON.stringify(lijst.slice(0, 12))));
+  } catch (fout) { /* logboek is niet belangrijk */ }
+}
+
 async function rustMelding() {
   try {
     const meta = await caches.open(META);
     const sleutel = self.registration.scope + 'rust-plan';
     const antwoord = await meta.match(sleutel);
     const plan = antwoord ? await antwoord.json() : null;
-    if (!plan || !plan.eind) return false;
+    if (!plan || !plan.eind) { await pushLog('geen rustplan'); return false; }
     const nu = Date.now();
-    if (nu < plan.eind - 20000 || nu > plan.eind + 180000) return false;
-    await meta.delete(sleutel);
+    if (nu < plan.eind - 20000 || nu > plan.eind + 180000) { await pushLog('buiten rustvenster', `${Math.round((nu - plan.eind) / 1000)} s na eind`); return false; }
+    await pushLog('rustalarm', `${Math.round((nu - plan.eind) / 1000)} s na eind`);
+    // Het plan blijft staan tot het verlopen is: komt er een tweede push voor hetzelfde alarm, dan is dat nog steeds het rustalarm
+    // (anders zou de gewone, stille trainingsmelding verschijnen)
     await self.registration.showNotification('Rust voorbij', {
       body: 'Tijd voor je volgende set.', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'rust', renotify: true,
       requireInteraction: true, vibrate: [400, 150, 400, 150, 400, 150, 400], data: { url: './#kracht' },
@@ -77,6 +91,7 @@ async function rustMelding() {
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   if (await rustMelding()) return;
   if (await stappenMelding()) return;
+  await pushLog('trainingsmelding');
   let titel = 'Training vandaag';
   let tekst = 'Open de app om je schema te bekijken.';
   try {
