@@ -259,6 +259,22 @@ function rustAlarmZet() {
   }
   if (sec >= 1) rustPlanBewaar(Date.now() + sec * 1000); else { rustPlanBewaar(0); rustMeldingWeg(); }
 }
+// Toont het logboekje van de service worker: wat voor pushberichten er op welk moment binnenkwamen
+async function rustLogVul(det) {
+  if (!det.open) return;
+  const pre = det.querySelector('pre');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const meta = await caches.open('hardloopschema-meta');
+    const a = await meta.match(reg.scope + 'push-log');
+    const plan = await meta.match(reg.scope + 'rust-plan');
+    const lijst = a ? await a.json() : [];
+    const tijd = (t) => new Date(t).toLocaleTimeString('nl-NL');
+    pre.textContent = (lijst.map((x) => `${tijd(x.t)}  ${x.soort}${x.extra ? ' (' + x.extra + ')' : ''}`).join('\n') || 'Nog niets ontvangen.')
+      + (plan ? `\nLaatste rustplan: einde ${tijd((await plan.json()).eind)}` : '');
+  } catch (e) { pre.textContent = 'Geen logboek beschikbaar.'; }
+}
+
 // De service worker herkent het rustalarm aan dit moment (eind = 0 wist het)
 async function rustPlanBewaar(eind) {
   try {
@@ -386,6 +402,7 @@ function loggerHtml(a) {
       <div class="k-hero-voet">
         <input class="veld" data-kveld="notitie" value="${esc(a.notitie || '')}" placeholder="Notities bij de training" aria-label="Notities bij de training">
         <label class="k-rust-keuze">${ico('timer')}Rusttimer<select class="veld" data-kveld="rust">${rust}</select></label>
+        <details class="k-rust-log" ontoggle="rustLogVul(this)"><summary>Laatste meldingen (voor foutzoeken)</summary><pre id="kRustLog">Laden…</pre></details>
       </div>
     </section>
     <div id="kRustHost" class="k-rust-host">${rustHtml()}</div>
