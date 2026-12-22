@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v49';
+const CACHE = 'hardloopschema-v50';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -65,7 +65,8 @@ async function rustMelding() {
     if (!plan || !plan.eind) return false;
     const nu = Date.now();
     if (nu < plan.eind - 20000 || nu > plan.eind + 180000) return false;
-    await meta.delete(sleutel);
+    // Het plan blijft staan tot het verlopen is: komt er een tweede push voor hetzelfde alarm, dan is dat nog steeds het rustalarm
+    // (anders zou de gewone, stille trainingsmelding verschijnen)
     await self.registration.showNotification('Rust voorbij', {
       body: 'Tijd voor je volgende set.', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'rust', renotify: true,
       requireInteraction: true, vibrate: [400, 150, 400, 150, 400, 150, 400], data: { url: './#kracht' },
