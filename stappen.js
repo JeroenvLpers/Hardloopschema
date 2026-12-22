@@ -22,7 +22,7 @@
 const STAPPEN_SCOPE = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly';
 const STAPPEN_API = 'https://health.googleapis.com/v4/users/me/dataTypes/steps/dataPoints:dailyRollUp';
 const STAPPEN_DOEL = 10000;
-const STAPPEN_PAUZE = 5 * 60 * 1000; // vanzelf verversen: hooguit elke 5 minuten
+const STAPPEN_PAUZE = 2 * 60 * 1000; // vanzelf verversen: hooguit elke 2 minuten
 const STAPPEN_EERSTE_DAGEN = 90;     // bij de eerste keer zoveel dagen terug ophalen
 const STAPPEN_DAGEN_VERVOLG = 14;    // daarna steeds de laatste twee weken (Google corrigeert soms achteraf)
 
@@ -300,6 +300,7 @@ const tekenStappenAlsOpen = () => {
   const el = $('view-stappen');
   // Niet opnieuw tekenen terwijl je in een veld typt, anders is je invoer weg
   if (ui.pagina === 'stappen' && !(el.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) tekenStappen();
+  else if (ui.pagina === 'start' && !document.querySelector('dialog[open]')) tekenStart(); // de kaart Voortgang op de voorpagina
 };
 
 function stappenStatus() {
@@ -450,6 +451,7 @@ function tekenStappen() {
       <div class="kaart sp-hoofd">
         ${stappenTracker(n, doel)}
         <p class="sub sp-status" aria-live="polite">${esc(stappenStatus())}</p>
+        ${verbonden ? '<p class="sub sp-hint">Staan je stappen er nog niet in? Google krijgt ze met vertraging van je telefoon. Trek in de Google Health-app het tabblad Vandaag omlaag om meteen te synchroniseren en tik daarna in het menu onder Stappen op Nu bijwerken.</p>' : ''}
         ${hoofdKnop}
       </div>
       <div class="sp-tegels">

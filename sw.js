@@ -47,7 +47,7 @@ async function stappenMelding() {
     const r = await metLimiet(fetch(`${w.url}/stappen/melding`, { headers: { Authorization: `Bearer ${w.token}` } }), 5000);
     const m = r.ok ? await r.json() : null;
     if (!m || !m.titel) return false;
-    await self.registration.showNotification(m.titel, { body: m.tekst || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', data: { url: './#stappen' } });
+    await self.registration.showNotification(m.titel, { body: m.tekst || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', silent: true, data: { url: './#stappen' } });
     return true;
   } catch (fout) { return false; }
 }
