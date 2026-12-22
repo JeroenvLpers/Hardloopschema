@@ -270,8 +270,16 @@ async function rustLogVul(det) {
     const plan = await meta.match(reg.scope + 'rust-plan');
     const lijst = a ? await a.json() : [];
     const tijd = (t) => new Date(t).toLocaleTimeString('nl-NL');
+    // Wat de Worker zelf noteerde: wanneer hij het bericht uit de Queue kreeg en de push verstuurde
+    let worker = '';
+    try {
+      if (typeof garminKlaar === 'function' && garminKlaar()) {
+        const d = await (await garminAanvraag(staat.garmin, '/push/rust/laatst')).json();
+        if (d && d.eind) worker = `\nWorker verstuurde de push om ${tijd(d.verstuurd)}: ${Math.round((d.verstuurd - d.eind) / 1000)} s na het einde van de rust (min = ervoor)`;
+      }
+    } catch (e) { /* oudere Worker: geen gegevens */ }
     pre.textContent = (lijst.map((x) => `${tijd(x.t)}  ${x.soort}${x.extra ? ' (' + x.extra + ')' : ''}`).join('\n') || 'Nog niets ontvangen.')
-      + (plan ? `\nLaatste rustplan: einde ${tijd((await plan.json()).eind)}` : '');
+      + (plan ? `\nLaatste rustplan: einde ${tijd((await plan.json()).eind)}` : '') + worker;
   } catch (e) { pre.textContent = 'Geen logboek beschikbaar.'; }
 }
 
