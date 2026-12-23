@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v56';
+const CACHE = 'hardloopschema-v57';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -56,7 +56,17 @@ async function stappenMelding() {
         reden = r.ok ? 'leeg' : `status ${r.status}`;
       } catch (fout) { reden = 'geen verbinding'; }
     }
-    if (!m || !m.titel) { await pushLog('geen stappentekst', reden); return false; }
+    if (!m || !m.titel) { await pushLog('geen stappentekst', reden);
+      // Tussen 21:55 en 23:30 is dit vrijwel zeker de avondmelding: liever een neutrale stappenmelding dan een
+      // trainingstekst die er niet bij hoort.
+      const nu = new Date(); const uur = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(nu).replace(':', '')); // bijv. 2205
+      if (uur >= 2155 && uur <= 2330) {
+        await self.registration.showNotification('Je stappen van vandaag', { body: 'Open de app om te zien hoeveel stappen je zette.', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', silent: true, data: { url: './#stappen' } });
+        return true;
+      }
+      return false;
+    }
+
     await pushLog('stappenmelding');
     await self.registration.showNotification(m.titel, { body: m.tekst || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', silent: true, data: { url: './#stappen' } });
     return true;
