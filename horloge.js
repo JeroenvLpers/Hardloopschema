@@ -111,3 +111,16 @@ function horlogeKnop(x) {
   return `<button class="knop" type="button" data-horloge="${x.id}"${horlogeBezig ? ' disabled' : ''}>${ico('watch')}${horlogeBezig ? 'Bezig met versturen…' : eerder ? 'Opnieuw naar horloge sturen' : 'Stuur naar horloge'}</button>
     ${eerder ? `<p class="sub">Verstuurd op ${new Date(eerder).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Opnieuw sturen werkt de training bij.</p>` : ''}`;
 }
+
+// Na het afvinken: haal de training weer uit Intervals.icu, zodat hij ook uit Garmin Connect en van je horloge verdwijnt.
+// Stil op de achtergrond: lukt het niet, dan blijft de training staan en proberen we het bij het volgende afvinken niet opnieuw.
+async function horlogeVerwijder(x) {
+  if (!x || !isObject(staat.horloge) || !staat.horloge[x.id] || !garminKlaar()) return;
+  try {
+    await garminAanvraag(staat.garmin, '/intervals/training', { methode: 'DELETE', body: { id: x.id, datum: isoVanNr(x.datum) } });
+    delete staat.horloge[x.id];
+    bewaar();
+  } catch (e) {
+    toast('Horloge niet bijgewerkt', 'De training staat nog in Intervals.icu en Garmin Connect: ' + e.message, true);
+  }
+}
