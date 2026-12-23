@@ -1465,6 +1465,7 @@ function wisselKlaar(id) {
   bewaar();
   teken();
   if (!staat.klaar[id]) { if (naId === id && $('na').open) $('na').close(); return; }
+  horlogeVerwijder(x); // afgevinkt: de training hoeft niet meer op je horloge te staan (horloge.js)
 
   document.querySelectorAll(`[data-check="${id}"]`).forEach((el) => el.classList.add('pop'));
   if (x.t.soort === 'wedstrijd') {
