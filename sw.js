@@ -2,7 +2,7 @@
 // Werkwijze: eerst de nieuwste versie van internet proberen (zodat je updates
 // meteen ziet) en als dat niet lukt (geen bereik) de bewaarde versie tonen.
 // Lettertypes worden één keer opgehaald en daarna altijd uit de opslag gebruikt.
-const CACHE = 'hardloopschema-v55';
+const CACHE = 'hardloopschema-v56';
 const FONTS = 'hardloopschema-fonts';
 const META = 'hardloopschema-meta'; // tekst van de herinneringen, door de app neergezet (blijft bij updates staan)
 const BESTANDEN = [
@@ -43,10 +43,21 @@ async function stappenMelding() {
   try {
     const antwoord = await (await caches.open(META)).match(self.registration.scope + 'stappen-worker');
     const w = antwoord ? await antwoord.json() : null;
-    if (!w) return false;
-    const r = await metLimiet(fetch(`${w.url}/stappen/melding`, { headers: { Authorization: `Bearer ${w.token}` } }), 5000);
-    const m = r.ok ? await r.json() : null;
-    if (!m || !m.titel) return false;
+    if (!w) { await pushLog('geen stappen-worker'); return false; }
+    // De Worker zet de tekst in KV en stuurt meteen de push. KV is op andere locaties soms nog een halve minuut
+    // oud, dus een lege uitkomst direct na de push betekent niet dat er geen tekst is: even opnieuw proberen.
+    let m = null;
+    let reden = '';
+    for (let poging = 0; poging < 4 && !(m && m.titel); poging++) {
+      if (poging) await new Promise((klaar) => setTimeout(klaar, 4000));
+      try {
+        const r = await metLimiet(fetch(`${w.url}/stappen/melding`, { headers: { Authorization: `Bearer ${w.token}` }, cache: 'no-store' }), 5000);
+        m = r.ok ? await r.json() : null;
+        reden = r.ok ? 'leeg' : `status ${r.status}`;
+      } catch (fout) { reden = 'geen verbinding'; }
+    }
+    if (!m || !m.titel) { await pushLog('geen stappentekst', reden); return false; }
+    await pushLog('stappenmelding');
     await self.registration.showNotification(m.titel, { body: m.tekst || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'stappen', silent: true, data: { url: './#stappen' } });
     return true;
   } catch (fout) { return false; }
