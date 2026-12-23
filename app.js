@@ -226,6 +226,7 @@ function herstel(s) {
   else delete s.aanpassingen;
   if (typeof s.plek !== 'string') delete s.plek;
   if (!isObject(s.garmin)) delete s.garmin;
+  if (!isObject(s.horloge)) delete s.horloge; // wanneer een training naar het horloge ging (horloge.js)
   if (!isObject(s.stappen)) delete s.stappen; // stappen uit Google Health, verder gecontroleerd in stappen.js
   if (!isObject(s.kracht)) delete s.kracht; // krachttraining, verder gecontroleerd in kracht.js
   return s;
@@ -1211,6 +1212,7 @@ function tekenDetail() {
       <div class="dh-labels">${statusLabels(x)}${klaar ? '<span class="tag tag-blauw">Voltooid</span>' : ''}</div>
 
       <section class="md-kaart"><h3>Trainingsopbouw</h3><ol class="md-lijst">${stapLijst}</ol></section>
+      ${horlogeKnop(x)}
       ${routeBlok(t)}
 
       <section class="md-kaart"><h3>Gelopen</h3>
@@ -1245,6 +1247,7 @@ function tekenDetail() {
     <div class="detail-body">
       <h3 class="sectietitel">Opbouw</h3>
       <ol class="stappen">${stappen}</ol>
+      ${horlogeKnop(x)}
       ${routeBlok(t)}
 
       <h3 class="sectietitel">Jouw loop</h3>
@@ -1737,10 +1740,11 @@ document.documentElement.addEventListener('mouseleave', scrubStop);
 /* ---------- Bediening (één centrale klik-afhandeling) ---------- */
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-voorstel],[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek],[data-garminopnieuw]');
+  const el = e.target.closest('[data-voorstel],[data-check],[data-open],[data-dagkeuze],[data-menu],[data-uitleg],[data-racekm],[data-pauze],[data-pauzeweg],[data-wrapped],[data-sluit],[data-schematab],[data-statstab],[data-weekstap],[data-maandstap],[data-naarnu],[data-naarweek],[data-garminopnieuw],[data-horloge]');
   if (!el || !schema) return;
   const d = el.dataset;
 
+  if (d.horloge) return horlogeStuur(d.horloge);
   if (d.garminopnieuw) {
     // Opnieuw uit het FIT-bestand lezen (bijv. als de onderdelen er niet staan)
     const g = staat.garmin;
