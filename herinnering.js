@@ -48,7 +48,18 @@ async function herinneringSync(forceer = false) {
 
   // Is het abonnement door de telefoon of Chrome weggehaald, dan melden we ons zelf opnieuw aan (kan stil, de
   // toestemming is er al). Het adres van het abonnement zit in de hash: een nieuw adres gaat dus altijd naar de Worker.
+  // Gaf de pushdienst bij de laatste push 404/410, dan kent die het abonnement niet meer: een nieuw nemen
+  let verlopen = false;
+  try {
+    const s = await (await garminAanvraag(staat.garmin, '/push/status')).json();
+    verlopen = Boolean(s && s.laatst && (s.laatst.status === 404 || s.laatst.status === 410) && s.laatst.t > (h.vernieuwd || 0));
+  } catch (e) { /* oudere Worker of geen verbinding: dan blijft het abonnement zoals het is */ }
   let sub = await reg.pushManager.getSubscription();
+  if (verlopen && sub && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    sub = await herinneringNieuwAbonnement(reg);
+    h.vernieuwd = Date.now();
+    forceer = true;
+  }
   if (!sub) {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') throw new Error('Je telefoon is niet meer aangemeld. Zet de herinnering opnieuw aan.');
     sub = await herinneringNieuwAbonnement(reg);
