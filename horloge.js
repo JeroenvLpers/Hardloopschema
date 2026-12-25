@@ -41,9 +41,8 @@ const horlogeTussen = (s) => /tussen|ertussen/.test(s.rust || '');
 // Zet de stappen van een training om in de tekst voor Intervals.icu
 function horlogeTekst(t) {
   const rustig = t.rustigTempo;
-  const rustTempo = horlogeTempo({ detail: 'rustig' }, rustig);
-  // Tekst vóór de tijd wordt de naam van de stap op het horloge
-  const rustStap = (sec) => `- Rust ${horlogeTijd(sec)}${rustTempo ? ' ' + rustTempo + ' Pace' : ''}`;
+  // Tekst vóór de tijd wordt de naam van de stap op het horloge. Rust is wandelen: dus geen tempodoel.
+  const rustStap = (sec) => `- Wandelen ${horlogeTijd(sec)}`;
   const regels = [];
   const stappen = t.stappen || [];
   stappen.forEach((s, i) => {
