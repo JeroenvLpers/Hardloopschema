@@ -2170,3 +2170,6 @@ html[data-ontwerp="modular"] .m-voortgang .st-voortgang-blok { margin: 0; }
 .split-rij input { width: 64px; }
 .split-eenheid { font-size: 12px; color: var(--tekst-2); }
 .split-rij .knop { padding: 4px 10px; min-width: 34px; }
+.split-groep { padding: 0 !important; }
+.split-groepknop { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; cursor: pointer; }
+.splits-editor { padding: 8px 0; border-top: 1px solid var(--rand); border-bottom: 1px solid var(--rand); }
