@@ -48,8 +48,8 @@ async function stappenMelding() {
     // oud, dus een lege uitkomst direct na de push betekent niet dat er geen tekst is: even opnieuw proberen.
     let m = null;
     let reden = '';
-    for (let poging = 0; poging < 4 && !(m && m.titel); poging++) {
-      if (poging) await new Promise((klaar) => setTimeout(klaar, 4000));
+    for (let poging = 0; poging < 2 && !(m && m.titel); poging++) {
+      if (poging) await new Promise((klaar) => setTimeout(klaar, 2000));
       try {
         const r = await metLimiet(fetch(`${w.url}/stappen/melding`, { headers: { Authorization: `Bearer ${w.token}` }, cache: 'no-store' }), 5000);
         m = r.ok ? await r.json() : null;
