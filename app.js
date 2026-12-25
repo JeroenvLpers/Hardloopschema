@@ -1292,7 +1292,7 @@ function techDetails(a) {
 function splitsEditor(a) {
   const lijst = garminOnderdelen(a) || [];
   const eigen = Array.isArray(a.eigen) && a.eigen.length;
-  const open = ui.splitsOpen === a.id ? ' open' : '';
+  if (ui.splitsOpen !== a.id) return '';
   const rijen = lijst.map((o, i) => {
     const tempoWaarde = o.afstand > 0 && o.duur > 0 ? tempoTekst(o.duur / (o.afstand / 1000)) : '';
     const soorten = Object.entries(GARMIN_SOORTEN).map(([k, n]) => `<option value="${k}"${k === o.soort ? ' selected' : ''}>${n}</option>`).join('');
@@ -1305,12 +1305,14 @@ function splitsEditor(a) {
       <button class="knop" type="button" data-splitweg="${i}" aria-label="Verwijderen">×</button>
     </li>`;
   }).join('');
-  return `<details class="sub splits-editor" data-splitsid="${a.id}"${open}><summary>Splits bekijken en aanpassen${eigen ? ' (aangepast)' : ''}</summary>
-    <p class="sub">Zet elke split op de goede soort en pas afstand of tempo aan als het horloge het niet goed heeft. De statistieken rekenen met jouw splits.</p>
+  return `<div class="splits-editor" data-splitsid="${a.id}">
+    <h4 class="label">Alle splits in volgorde${eigen ? ' (aangepast)' : ''}</h4>
+    <p class="sub">Het herstel tussen de werkstukken staat hier ook, en telt niet mee in het tempo van de werkstukken. Pas soort, afstand of tempo aan als het horloge het niet goed heeft.</p>
     ${lijst.length ? `<ul class="records">${rijen}</ul>` : '<p class="sub">Er zijn nog geen splits uitgelezen. Voeg ze hieronder zelf toe.</p>'}
     <button class="knop" type="button" data-splitbij="${a.id}">+ Split toevoegen</button>
     ${eigen ? `<button class="knop" type="button" data-splitterug="${a.id}">Terug naar die van het horloge</button>` : ''}
-  </details>`;
+    <button class="knop" type="button" data-splitsopen="${a.id}">Sluiten</button>
+  </div>`;
 }
 
 // Een wijziging in de splits van deze loop bewaren en de details opnieuw tekenen
@@ -1340,15 +1342,21 @@ function garminBlok(x, g) {
   const onderdelen = garminIsWorkout(a) ? garminOnderdelen(a) : null;
   if (onderdelen) {
     // Een workout: de onderdelen in de volgorde waarin je ze liep (warming-up, werkstuk, herstel, werkstuk, ..., uitlopen)
-    const aantalWerk = onderdelen.filter((o) => o.soort === 'werk').length;
-    const NAAM = { warmup: 'Warming-up', herstel: 'Herstel', uitlopen: 'Uitlopen', overig: 'Overig' };
-    let nr = 0;
-    for (const o of onderdelen) {
-      const naam = o.soort === 'werk' ? (aantalWerk > 1 ? `Werkstuk ${++nr}` : 'Werkstuk') : NAAM[o.soort];
-      const tempoStuk = o.afstand >= 100 && o.duur > 0;
-      rijen.push(rij(naam, `${afstand(o.afstand)} · ${klok(o.duur)}`, tempoStuk ? `${tempoTekst(o.duur / (o.afstand / 1000))} /km` : klok(o.duur)));
-    }
+    // Hoofdlijst: warming-up, werkstukken (tikken opent de splits), uitlopen, elk met gemiddeld tempo
+    const groep = (soort, naam, tik) => {
+      const m = garminSom(onderdelen, soort);
+      if (!m) return;
+      const sub = `${m.aantal > 1 ? `${m.aantal}× · samen ` : ''}${afstand(m.afstand)} · ${klok(m.duur)}`;
+      const waarde = `${m.afstand >= 100 ? `${tempoTekst(m.tempo)} /km` : klok(m.duur)}`;
+      if (!tik) return rijen.push(rij(naam, sub, waarde));
+      rijen.push(`<li class="split-groep"><button type="button" class="split-groepknop" data-splitsopen="${a.id}" aria-expanded="${ui.splitsOpen === a.id}"><span class="rc-tekst"><span class="rc-label">${naam} ›</span><span class="rc-sub">${sub} · tik voor alle splits</span></span><strong class="rc-waarde">${waarde}</strong></button></li>`);
+    };
+    groep('warmup', 'Warming-up');
+    groep('werk', 'Werkstukken', true);
+    groep('uitlopen', 'Uitlopen');
+    groep('overig', 'Overig');
   } else {
+    rijen.push(`<li class="split-groep"><button type="button" class="split-groepknop" data-splitsopen="${a.id}"><span class="rc-tekst"><span class="rc-label">Splits zelf invullen ›</span><span class="rc-sub">Het horloge gaf geen onderdelen</span></span></button></li>`);
     const w = garminActief(a);
     if (w) rijen.push(rij('Werkstukken', `${w.aantal}× · samen ${afstand(w.afstand)}`, `${tempoTekst(w.tempo)} /km`));
     for (const s of a.splits || []) {
@@ -1915,6 +1923,13 @@ function bewaarInvoer(id, invoer) {
 }
 
 detail.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-splitsopen]');
+  if (open) {
+    ui.splitsOpen = ui.splitsOpen === open.dataset.splitsopen ? null : open.dataset.splitsopen;
+    const blok = detail.querySelector('.garmin-blok');
+    if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
+    return;
+  }
   const el = e.target.closest('[data-splitop],[data-splitneer],[data-splitweg],[data-splitbij],[data-splitterug]');
   if (!el) return;
   const a = el.closest('.splits-editor'), id = a && a.dataset.splitsid;
