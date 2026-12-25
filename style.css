@@ -2173,3 +2173,7 @@ html[data-ontwerp="modular"] .m-voortgang .st-voortgang-blok { margin: 0; }
 .split-groep { padding: 0 !important; }
 .split-groepknop { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; cursor: pointer; }
 .splits-editor { padding: 8px 0; border-top: 1px solid var(--rand); border-bottom: 1px solid var(--rand); }
+#splitsDialoog { z-index: 5; }
+.splits-kop { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--bg-2); border-bottom: 1px solid var(--rand); font-size: 18px; font-weight: 700; }
+.splits-kop .icoknop { font-size: 28px; line-height: 1; }
+#splitsInhoud .splits-editor { padding: 14px 20px 24px; border: 0; display: grid; gap: 10px; }

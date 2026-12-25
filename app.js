@@ -1292,7 +1292,6 @@ function techDetails(a) {
 function splitsEditor(a) {
   const lijst = garminOnderdelen(a) || [];
   const eigen = Array.isArray(a.eigen) && a.eigen.length;
-  if (ui.splitsOpen !== a.id) return '';
   const rijen = lijst.map((o, i) => {
     const tempoWaarde = o.afstand > 0 && o.duur > 0 ? tempoTekst(o.duur / (o.afstand / 1000)) : '';
     const soorten = Object.entries(GARMIN_SOORTEN).map(([k, n]) => `<option value="${k}"${k === o.soort ? ' selected' : ''}>${n}</option>`).join('');
@@ -1306,13 +1305,33 @@ function splitsEditor(a) {
     </li>`;
   }).join('');
   return `<div class="splits-editor" data-splitsid="${a.id}">
-    <h4 class="label">Alle splits in volgorde${eigen ? ' (aangepast)' : ''}</h4>
+    <h4 class="label">Werkstukken · alle splits in volgorde${eigen ? ' (aangepast)' : ''}</h4>
     <p class="sub">Het herstel tussen de werkstukken staat hier ook, en telt niet mee in het tempo van de werkstukken. Pas soort, afstand of tempo aan als het horloge het niet goed heeft.</p>
     ${lijst.length ? `<ul class="records">${rijen}</ul>` : '<p class="sub">Er zijn nog geen splits uitgelezen. Voeg ze hieronder zelf toe.</p>'}
     <button class="knop" type="button" data-splitbij="${a.id}">+ Split toevoegen</button>
     ${eigen ? `<button class="knop" type="button" data-splitterug="${a.id}">Terug naar die van het horloge</button>` : ''}
-    <button class="knop" type="button" data-splitsopen="${a.id}">Sluiten</button>
+    <button class="knop" type="button" data-splitsluit>Klaar</button>
   </div>`;
+}
+
+// Het eigen scherm (tabje) met alle splits van een loop
+function splitsScherm(actId) {
+  const g = staat.garmin, a = g && g.acts && g.acts[actId];
+  const dlg = $('splitsDialoog');
+  if (!a) return;
+  const binnen = $('splitsInhoud'), top = binnen.scrollTop;
+  binnen.innerHTML = `<div class="splits-kop"><span>Splits aanpassen</span><button class="icoknop" type="button" data-splitsluit aria-label="Sluiten">×</button></div>${splitsEditor(a)}`;
+  if (!dlg.open) dlg.showModal();
+  binnen.scrollTop = top;
+}
+
+// Na een wijziging: het scherm, de lijst eronder en de pagina erachter bijwerken
+function splitsVernieuw(actId) {
+  bewaar();
+  splitsScherm(actId);
+  const blok = detail.querySelector('.garmin-blok');
+  if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
+  tekenPagina();
 }
 
 // Een wijziging in de splits van deze loop bewaren en de details opnieuw tekenen
@@ -1324,11 +1343,7 @@ function splitsWijzig(actId, wijzig) {
   g.eigen = g.eigen || {};
   if (lijst.length) { a.eigen = g.eigen[actId] = lijst; }
   else { delete a.eigen; delete g.eigen[actId]; }
-  ui.splitsOpen = actId;
-  bewaar();
-  const blok = detail.querySelector('.garmin-blok');
-  if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
-  tekenPagina();
+  splitsVernieuw(actId);
 }
 
 // Details van de gekoppelde Garmin-loop: snelste stukken en, bij een interval, de onderdelen
@@ -1349,7 +1364,7 @@ function garminBlok(x, g) {
       const sub = `${m.aantal > 1 ? `${m.aantal}× · samen ` : ''}${afstand(m.afstand)} · ${klok(m.duur)}`;
       const waarde = `${m.afstand >= 100 ? `${tempoTekst(m.tempo)} /km` : klok(m.duur)}`;
       if (!tik) return rijen.push(rij(naam, sub, waarde));
-      rijen.push(`<li class="split-groep"><button type="button" class="split-groepknop" data-splitsopen="${a.id}" aria-expanded="${ui.splitsOpen === a.id}"><span class="rc-tekst"><span class="rc-label">${naam} ›</span><span class="rc-sub">${sub} · tik voor alle splits</span></span><strong class="rc-waarde">${waarde}</strong></button></li>`);
+      rijen.push(`<li class="split-groep"><button type="button" class="split-groepknop" data-splitsopen="${a.id}"><span class="rc-tekst"><span class="rc-label">${naam} ›</span><span class="rc-sub">${sub} · tik voor alle splits</span></span><strong class="rc-waarde">${waarde}</strong></button></li>`);
     };
     groep('warmup', 'Warming-up');
     groep('werk', 'Werkstukken', true);
@@ -1382,7 +1397,6 @@ function garminBlok(x, g) {
   return `<div class="garmin-blok">
     <h4 class="label">${ico('zap')}Van Garmin · ${esc(a.naam || 'Loop')}</h4>
     <ul class="records">${rijen.join('')}</ul>
-    ${splitsEditor(a)}
     ${garminRoute(a) ? `<h4 class="label route-titel">${ico('route')}Jouw route</h4><div class="route-blok">${routeSvg(garminRoute(a))}</div>` : ''}
     ${hrBlok(a)}
     ${onderdeelTekst ? `<p class="sub">${onderdeelTekst}</p>` : ''}
@@ -1922,14 +1936,10 @@ function bewaarInvoer(id, invoer) {
   return g;
 }
 
-detail.addEventListener('click', (e) => {
+document.addEventListener('click', (e) => {
   const open = e.target.closest('[data-splitsopen]');
-  if (open) {
-    ui.splitsOpen = ui.splitsOpen === open.dataset.splitsopen ? null : open.dataset.splitsopen;
-    const blok = detail.querySelector('.garmin-blok');
-    if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
-    return;
-  }
+  if (open) return splitsScherm(open.dataset.splitsopen);
+  if (e.target.closest('[data-splitsluit]')) return $('splitsDialoog').close();
   const el = e.target.closest('[data-splitop],[data-splitneer],[data-splitweg],[data-splitbij],[data-splitterug]');
   if (!el) return;
   const a = el.closest('.splits-editor'), id = a && a.dataset.splitsid;
@@ -1939,11 +1949,7 @@ detail.addEventListener('click', (e) => {
     const g = staat.garmin;
     if (g && g.eigen) delete g.eigen[id];
     if (g && g.acts && g.acts[id]) delete g.acts[id].eigen;
-    ui.splitsOpen = id;
-    bewaar();
-    const blok = detail.querySelector('.garmin-blok');
-    if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
-    return tekenPagina();
+    return splitsVernieuw(id);
   }
   if ('splitbij' in d) return splitsWijzig(id, (l) => l.push({ soort: 'werk', afstand: 400, duur: 120 }));
   if ('splitweg' in d) return splitsWijzig(id, (l) => l.splice(Number(d.splitweg), 1));
@@ -1951,7 +1957,7 @@ detail.addEventListener('click', (e) => {
   if ('splitneer' in d) return splitsWijzig(id, (l) => { const i = Number(d.splitneer); if (i < l.length - 1) [l[i + 1], l[i]] = [l[i], l[i + 1]]; });
 });
 
-detail.addEventListener('change', (e) => {
+document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-sveld]');
   const kader = el && el.closest('.splits-editor');
   if (!kader) return;
