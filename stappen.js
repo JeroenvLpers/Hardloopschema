@@ -451,7 +451,7 @@ function tekenStappen() {
       <div class="kaart sp-hoofd">
         ${stappenTracker(n, doel)}
         <p class="sub sp-status" aria-live="polite">${esc(stappenStatus())}</p>
-        ${verbonden ? '<p class="sub sp-hint">Staan je stappen er nog niet in? Google krijgt ze met vertraging van je telefoon. Trek in de Google Health-app het tabblad Vandaag omlaag om meteen te synchroniseren en tik daarna in het menu onder Stappen op Nu bijwerken.</p>' : ''}
+        ${verbonden ? '<p class="sub sp-hint">Staan je stappen er nog niet in? Google krijgt ze met vertraging van je telefoon. Trek in de Google Health-app het tabblad Vandaag omlaag om meteen te synchroniseren en tik daarna op de voorpagina onder Voortgang op Nu bijwerken.</p>' : ''}
         ${hoofdKnop}
       </div>
       <div class="sp-tegels">
@@ -484,8 +484,6 @@ const stappenWaarde = () => (stappenVerbonden() ? 'Verbonden' : stappenViaWorker
 function tekenStappenMenu() {
   const verbonden = stappenVerbonden();
   $('stappenStatus').textContent = stappenStatus();
-  $('stappenSync').hidden = !verbonden;
-  $('stappenSync').disabled = stappenBezig;
   $('stappenVerbind').hidden = verbonden || !(stappenViaWorker() || stap().clientId);
   document.querySelectorAll('[data-waarde="stappen"]').forEach((el) => { el.textContent = stappenWaarde(); });
 }
@@ -494,7 +492,12 @@ function tekenStappenMenu() {
 
 function stappenInit() {
   stappenOpvangen();
-  $('stappenSync').onclick = () => { stap().poging = 0; stappenSync(); };
+  // De knop Nu bijwerken staat op de voorpagina onder de kaart Voortgang
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-stappen-sync]')) return;
+    stap().poging = 0;
+    stappenSync();
+  });
   $('stappenVerbind').onclick = () => stappenVerbind();
   $('view-stappen').addEventListener('click', (e) => {
     const knop = e.target.closest('[data-stact],[data-stdag],[data-stmaand]');

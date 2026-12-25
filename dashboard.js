@@ -20,11 +20,19 @@ function voortgangTegel() {
 }
 
 // De kaart Voortgang: staat op de voorpagina tussen de volgende training en het weer
-const voortgangKaart = () => `<a class="kaart st-app st-breed st-voortgang" href="#stappen">
-  <span class="st-ico">${ico('footprints')}</span>
-  <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
-  <span class="st-pijl">${ico('arrowRight')}</span>
-</a>`;
+// Onder de kaart staat wanneer de stappen voor het laatst zijn opgehaald, met de knop om ze nu bij te werken.
+// Die staat buiten de link, want een knop in een link werkt niet goed.
+const voortgangKaart = () => `<div class="st-voortgang-blok">
+  <a class="kaart st-app st-breed st-voortgang" href="#stappen">
+    <span class="st-ico">${ico('footprints')}</span>
+    <span class="st-tekst"><strong>Voortgang</strong>${voortgangTegel()}</span>
+    <span class="st-pijl">${ico('arrowRight')}</span>
+  </a>
+  ${stappenVerbonden() ? `<div class="st-bijwerk">
+    <span class="sub" aria-live="polite">${esc(stappenStatus())}</span>
+    <button class="knop st-bijwerk-knop" type="button" data-stappen-sync${stappenBezig ? ' disabled' : ''}>${ico('refresh')}Nu bijwerken</button>
+  </div>` : ''}
+</div>`;
 
 function tekenStart() {
   if (staat.ontwerp === 'modular') return tekenStartModular();
