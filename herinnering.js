@@ -46,10 +46,26 @@ async function herinneringSync(forceer = false) {
   await cache.delete('schema').catch(() => {}); // oude sleutel uit een eerdere versie
   await cache.put(herinneringSleutel(reg), new Response(JSON.stringify(plan), { headers: { 'Content-Type': 'application/json' } }));
 
-  const hash = JSON.stringify([staat.garmin.url, h.tijd, Object.keys(plan)]);
+  // Is het abonnement door de telefoon of Chrome weggehaald, dan melden we ons zelf opnieuw aan (kan stil, de
+  // toestemming is er al). Het adres van het abonnement zit in de hash: een nieuw adres gaat dus altijd naar de Worker.
+  // Gaf de pushdienst bij de laatste push 404/410, dan kent die het abonnement niet meer: een nieuw nemen
+  let verlopen = false;
+  try {
+    const s = await (await garminAanvraag(staat.garmin, '/push/status')).json();
+    verlopen = Boolean(s && s.laatst && (s.laatst.status === 404 || s.laatst.status === 410) && s.laatst.t > (h.vernieuwd || 0));
+  } catch (e) { /* oudere Worker of geen verbinding: dan blijft het abonnement zoals het is */ }
+  let sub = await reg.pushManager.getSubscription();
+  if (verlopen && sub && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    sub = await herinneringNieuwAbonnement(reg);
+    h.vernieuwd = Date.now();
+    forceer = true;
+  }
+  if (!sub) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') throw new Error('Je telefoon is niet meer aangemeld. Zet de herinnering opnieuw aan.');
+    sub = await herinneringNieuwAbonnement(reg);
+  }
+  const hash = JSON.stringify([staat.garmin.url, h.tijd, Object.keys(plan), sub.endpoint]);
   if (h.hash === hash && !forceer) return;
-  const sub = await reg.pushManager.getSubscription();
-  if (!sub) throw new Error('Je telefoon is niet meer aangemeld. Zet de herinnering opnieuw aan.');
   await garminAanvraag(staat.garmin, '/push/abonnement', { methode: 'PUT', body: { abonnement: sub.toJSON(), tijd: h.tijd, dagen: Object.keys(plan) } });
   h.hash = hash;
   delete h.fout;
@@ -74,6 +90,16 @@ function herinneringBezetting(sub, publiek) {
   if (!huidig) return false;
   const a = new Uint8Array(huidig), b = b64uNaarBytes(publiek);
   return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+// Haalt een gloednieuw push-abonnement op (het oude wordt eerst afgemeld). Nodig als de pushdienst het oude niet meer kent.
+async function herinneringNieuwAbonnement(reg) {
+  const r = await garminAanvraag(staat.garmin, '/push/sleutel');
+  const { publiek } = await r.json();
+  if (!publiek) throw new Error('De Worker gaf geen sleutel terug.');
+  const oud = await reg.pushManager.getSubscription();
+  if (oud) await oud.unsubscribe().catch(() => {});
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uNaarBytes(publiek) });
 }
 
 async function herinneringAanzetten() {
@@ -176,9 +202,22 @@ document.getElementById('herinneringTest').addEventListener('click', async (e) =
   herinneringMelding('Testmelding versturen…');
   try {
     await herinneringSync(true);
-    await garminAanvraag(staat.garmin, '/push/test', { methode: 'POST' });
+    // Het huidige abonnement gaat mee: de Worker test dan precies dit adres en leest niet uit zijn (soms verouderde) opslag
+    const reg = await navigator.serviceWorker.ready;
+    const testen = async () => garminAanvraag(staat.garmin, '/push/test', { methode: 'POST', body: { abonnement: (await reg.pushManager.getSubscription()).toJSON() } });
+    let hersteld = false;
+    try {
+      await testen();
+    } catch (fout) {
+      // 404/410: de pushdienst kent dit abonnement niet meer. Nieuw abonnement nemen, doorgeven en nog één keer proberen.
+      if (!/fout (404|410)/.test(fout.message || '')) throw fout;
+      await herinneringNieuwAbonnement(reg);
+      await herinneringSync(true);
+      await testen();
+      hersteld = true;
+    }
     const vandaagTekst = herinneringVandaag();
-    herinneringMelding(`Testmelding verstuurd. ${vandaagTekst ? `Daarin staat: ${vandaagTekst}.` : 'Vandaag staat er geen open training, dus je krijgt de eerstvolgende te zien.'}`);
+    herinneringMelding(`${hersteld ? 'Je telefoon was niet meer aangemeld en is nu opnieuw aangemeld. ' : ''}Testmelding verstuurd. ${vandaagTekst ? `Daarin staat: ${vandaagTekst}.` : 'Vandaag staat er geen open training, dus je krijgt de eerstvolgende te zien.'}`);
   } catch (fout) {
     herinneringMelding(fout.message || 'Versturen mislukte.');
   } finally {
