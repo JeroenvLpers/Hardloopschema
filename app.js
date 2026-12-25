@@ -1288,6 +1288,47 @@ function techDetails(a) {
     ${typed.length ? `<p>Lijst van Garmin:<br>${typed.join('<br>')}</p>` : ''}</details>`;
 }
 
+// Splits bekijken en aanpassen: elke split los met soort, afstand en tempo; extra splits toevoegen
+function splitsEditor(a) {
+  const lijst = garminOnderdelen(a) || [];
+  const eigen = Array.isArray(a.eigen) && a.eigen.length;
+  const open = ui.splitsOpen === a.id ? ' open' : '';
+  const rijen = lijst.map((o, i) => {
+    const tempoWaarde = o.afstand > 0 && o.duur > 0 ? tempoTekst(o.duur / (o.afstand / 1000)) : '';
+    const soorten = Object.entries(GARMIN_SOORTEN).map(([k, n]) => `<option value="${k}"${k === o.soort ? ' selected' : ''}>${n}</option>`).join('');
+    return `<li class="split-rij">
+      <select data-split="${i}" data-sveld="soort" aria-label="Soort">${soorten}</select>
+      <input data-split="${i}" data-sveld="afstand" inputmode="numeric" value="${Math.round(o.afstand)}" aria-label="Afstand in meters"><span class="split-eenheid">m</span>
+      <input data-split="${i}" data-sveld="tempo" inputmode="numeric" value="${tempoWaarde}" placeholder="m:ss" aria-label="Tempo per km"><span class="split-eenheid">/km</span>
+      <button class="knop" type="button" data-splitop="${i}" aria-label="Omhoog"${i ? '' : ' disabled'}>↑</button>
+      <button class="knop" type="button" data-splitneer="${i}" aria-label="Omlaag"${i < lijst.length - 1 ? '' : ' disabled'}>↓</button>
+      <button class="knop" type="button" data-splitweg="${i}" aria-label="Verwijderen">×</button>
+    </li>`;
+  }).join('');
+  return `<details class="sub splits-editor" data-splitsid="${a.id}"${open}><summary>Splits bekijken en aanpassen${eigen ? ' (aangepast)' : ''}</summary>
+    <p class="sub">Zet elke split op de goede soort en pas afstand of tempo aan als het horloge het niet goed heeft. De statistieken rekenen met jouw splits.</p>
+    ${lijst.length ? `<ul class="records">${rijen}</ul>` : '<p class="sub">Er zijn nog geen splits uitgelezen. Voeg ze hieronder zelf toe.</p>'}
+    <button class="knop" type="button" data-splitbij="${a.id}">+ Split toevoegen</button>
+    ${eigen ? `<button class="knop" type="button" data-splitterug="${a.id}">Terug naar die van het horloge</button>` : ''}
+  </details>`;
+}
+
+// Een wijziging in de splits van deze loop bewaren en de details opnieuw tekenen
+function splitsWijzig(actId, wijzig) {
+  const g = staat.garmin, a = g && g.acts && g.acts[actId];
+  if (!a) return;
+  const lijst = (Array.isArray(a.eigen) && a.eigen.length ? a.eigen : garminBeginSplits(a)).map((o) => ({ ...o }));
+  wijzig(lijst);
+  g.eigen = g.eigen || {};
+  if (lijst.length) { a.eigen = g.eigen[actId] = lijst; }
+  else { delete a.eigen; delete g.eigen[actId]; }
+  ui.splitsOpen = actId;
+  bewaar();
+  const blok = detail.querySelector('.garmin-blok');
+  if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
+  tekenPagina();
+}
+
 // Details van de gekoppelde Garmin-loop: snelste stukken en, bij een interval, de onderdelen
 function garminBlok(x, g) {
   const a = garminGekoppeld(x.id);
@@ -1333,6 +1374,7 @@ function garminBlok(x, g) {
   return `<div class="garmin-blok">
     <h4 class="label">${ico('zap')}Van Garmin · ${esc(a.naam || 'Loop')}</h4>
     <ul class="records">${rijen.join('')}</ul>
+    ${splitsEditor(a)}
     ${garminRoute(a) ? `<h4 class="label route-titel">${ico('route')}Jouw route</h4><div class="route-blok">${routeSvg(garminRoute(a))}</div>` : ''}
     ${hrBlok(a)}
     ${onderdeelTekst ? `<p class="sub">${onderdeelTekst}</p>` : ''}
@@ -1872,6 +1914,49 @@ function bewaarInvoer(id, invoer) {
   return g;
 }
 
+detail.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-splitop],[data-splitneer],[data-splitweg],[data-splitbij],[data-splitterug]');
+  if (!el) return;
+  const a = el.closest('.splits-editor'), id = a && a.dataset.splitsid;
+  if (!id) return;
+  const d = el.dataset;
+  if ('splitterug' in d) {
+    const g = staat.garmin;
+    if (g && g.eigen) delete g.eigen[id];
+    if (g && g.acts && g.acts[id]) delete g.acts[id].eigen;
+    ui.splitsOpen = id;
+    bewaar();
+    const blok = detail.querySelector('.garmin-blok');
+    if (blok && ui.detail) blok.outerHTML = garminBlok(vind(ui.detail), staat.gelopen[ui.detail] || {});
+    return tekenPagina();
+  }
+  if ('splitbij' in d) return splitsWijzig(id, (l) => l.push({ soort: 'werk', afstand: 400, duur: 120 }));
+  if ('splitweg' in d) return splitsWijzig(id, (l) => l.splice(Number(d.splitweg), 1));
+  if ('splitop' in d) return splitsWijzig(id, (l) => { const i = Number(d.splitop); if (i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]]; });
+  if ('splitneer' in d) return splitsWijzig(id, (l) => { const i = Number(d.splitneer); if (i < l.length - 1) [l[i + 1], l[i]] = [l[i], l[i + 1]]; });
+});
+
+detail.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-sveld]');
+  const kader = el && el.closest('.splits-editor');
+  if (!kader) return;
+  const i = Number(el.dataset.split), veld = el.dataset.sveld;
+  splitsWijzig(kader.dataset.splitsid, (l) => {
+    const o = l[i];
+    if (!o) return;
+    const tempoNu = o.afstand > 0 && o.duur > 0 ? o.duur / (o.afstand / 1000) : 0;
+    if (veld === 'soort') o.soort = el.value;
+    else if (veld === 'afstand') {
+      const m = Math.round(Number(String(el.value).replace(',', '.')));
+      if (m > 0 && m <= 100000) { o.afstand = m; if (tempoNu) o.duur = Math.round(tempoNu * (m / 1000)); } // zelfde tempo, nieuwe afstand
+    } else if (veld === 'tempo') {
+      const m = String(el.value).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+      const sec = m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+      if (sec >= 120 && sec <= 1200 && Number(m[2]) < 60) o.duur = Math.round(sec * (o.afstand / 1000));
+    }
+  });
+});
+
 detail.addEventListener('input', (e) => {
   if (!e.target.dataset.veld || !ui.detail) return;
   const id = ui.detail;
@@ -2086,7 +2171,10 @@ async function garminSync() {
       for (const [id, gl] of Object.entries(staat.gelopen)) if (gl.bron === 'garmin' && !koppel[id]) delete staat.gelopen[id];
       Object.assign(g, nieuw);
       // Eerder uitgerekende beste tijden (uit het FIT-bestand) weer bij de lopen zetten
-      for (const a of Object.values(g.acts)) if (g.beste && g.beste[a.id]) a.beste = g.beste[a.id];
+      for (const a of Object.values(g.acts)) {
+        if (g.beste && g.beste[a.id]) a.beste = g.beste[a.id];
+        if (g.eigen && g.eigen[a.id]) a.eigen = g.eigen[a.id]; // splits die je zelf hebt aangepast
+      }
     }
     g.laatst = Date.now();
     delete g.fout;
