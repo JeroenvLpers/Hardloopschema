@@ -29,10 +29,35 @@ const garminDag = (a) => dagNr(a.start.slice(0, 10));
 const garminGemTempo = (a) => a.duur / (a.afstand / 1000);
 
 // De onderdelen van de loop in de volgorde waarin je ze liep (uit het FIT-bestand), of null zolang dat niet is uitgelezen
-const garminOnderdelen = (a) => (a && a.beste && Array.isArray(a.beste.rondes) && a.beste.rondes.length ? a.beste.rondes : null);
+// Heb je de splits zelf aangepast (a.eigen), dan gaan die voor die van het horloge
+const garminOnderdelen = (a) => (a && Array.isArray(a.eigen) && a.eigen.length ? a.eigen : garminAfgeleid(a) || (a && a.beste && Array.isArray(a.beste.rondes) && a.beste.rondes.length ? a.beste.rondes : null));
+
+/*
+ * Geeft het horloge geen soort per ronde (alle rondes soort 0), dan leiden we de onderdelen zelf af:
+ * de eerste ronde is warming-up en de laatste uitlopen (als dat past bij de lijst van Garmin), en van de rondes
+ * ertussen zijn de korte (rustige) herstel en de lange werkstukken. Geeft [{ soort, afstand, duur }] of null.
+ */
+function garminAfgeleid(a) {
+  const ruw = a && a.beste && Array.isArray(a.beste.ruw) ? a.beste.ruw : null;
+  if (!ruw || ruw.length < 5 || ruw.length >= 60 || new Set(ruw.map((r) => r[0])).size !== 1) return null;
+  const lijst = ruw.filter((r) => r[1] > 0 && r[2] > 0).map((r) => ({ soort: 'werk', afstand: r[1], duur: r[2] }));
+  if (lijst.length < 5) return null;
+  const garmin = (naam) => (a.splits || []).find((x) => x.soort === naam && x.afstand > 0);
+  const past = (o, naam) => { const g = garmin(naam); return !g || Math.abs(o.afstand - g.afstand) <= g.afstand * 0.05 + 10; };
+  const eerste = lijst[0], laatste = lijst[lijst.length - 1];
+  if (!past(eerste, 'INTERVAL_WARMUP') || !past(laatste, 'INTERVAL_COOLDOWN')) return null;
+  const midden = lijst.slice(1, -1);
+  const duren = midden.map((o) => o.duur), kort = Math.min(...duren), lang = Math.max(...duren);
+  if (lang < kort * 1.4) return null; // geen duidelijk verschil tussen snel en rustig
+  const grens = (kort + lang) / 2;
+  eerste.soort = 'warmup';
+  laatste.soort = 'uitlopen';
+  for (const o of midden) o.soort = o.duur < grens ? 'herstel' : 'werk';
+  return lijst;
+}
 
 // Is dit een workout met onderdelen (opwarmen, herstel, uitlopen) en niet gewoon één doorlopende loop?
-const garminIsWorkout = (a) => { const o = garminOnderdelen(a); return !!o && o.some((x) => x.soort !== 'werk'); };
+const garminIsWorkout = (a) => { const o = garminOnderdelen(a); return !!o && (a.eigen === o || o.some((x) => x.soort !== 'werk')); };
 
 // Samengevoegde onderdelen van één soort: { aantal, afstand (m), duur (s), tempo (s/km) } of null
 function garminSom(onderdelen, soort) {
@@ -199,4 +224,23 @@ function garminBeste(a, meter) {
   if (fit > 0) return fit;
   const garmin = meter === 1000 ? a.snelste1000 : meter === 5000 ? a.snelste5000 : 0;
   return garmin > 0 ? garmin : 0;
+}
+
+/*
+ * Splits zelf aanpassen. De beginlijst is elke ronde van het horloge apart, in de volgorde waarin je ze liep
+ * (zo blijven de rondes los en klopt de volgorde), of anders de onderdelen die de app al had.
+ */
+const GARMIN_SOORTEN = { warmup: 'Warming-up', werk: 'Werkstuk', herstel: 'Herstel', uitlopen: 'Uitlopen', overig: 'Overig' };
+const GARMIN_INTENSITEIT = { 0: 'werk', 5: 'werk', 1: 'herstel', 4: 'herstel', 2: 'warmup', 3: 'uitlopen' };
+
+function garminBeginSplits(a) {
+  const af = garminAfgeleid(a);
+  if (af) return af;
+  const ruw = a && a.beste && Array.isArray(a.beste.ruw) ? a.beste.ruw : null;
+  if (ruw && ruw.length && ruw.length < 60) {
+    const lijst = ruw.filter((r) => r[1] > 0 || r[2] > 0).map((r) => ({ soort: GARMIN_INTENSITEIT[r[0]] || 'overig', afstand: r[1], duur: r[2] }));
+    if (lijst.length) return lijst;
+  }
+  const o = garminOnderdelen(a);
+  return o ? o.map((x) => ({ soort: x.soort, afstand: x.afstand, duur: x.duur })) : [];
 }
