@@ -33,27 +33,46 @@ const garminGemTempo = (a) => a.duur / (a.afstand / 1000);
 const garminOnderdelen = (a) => (a && Array.isArray(a.eigen) && a.eigen.length ? a.eigen : garminAfgeleid(a) || (a && a.beste && Array.isArray(a.beste.rondes) && a.beste.rondes.length ? a.beste.rondes : null));
 
 /*
- * Geeft het horloge geen soort per ronde (alle rondes soort 0), dan leiden we de onderdelen zelf af:
- * de eerste ronde is warming-up en de laatste uitlopen (als dat past bij de lijst van Garmin), en van de rondes
- * ertussen zijn de korte (rustige) herstel en de lange werkstukken. Geeft [{ soort, afstand, duur }] of null.
+ * Staan werkstukken en herstel bij het horloge allebei als "actief" (soort 0), dan worden ze samengevoegd tot één
+ * groot werkstuk. Daarom kijken we zelf naar de losse rondes (a.beste.ruw): waar rondes van soort 0/5 op elkaar volgen
+ * en kort en lang door elkaar lopen (bijv. 600 m en 2 min wandelen), zijn de korte rondes herstel.
+ * Geeft het horloge helemaal geen soort per ronde (alle rondes 0), dan is de eerste ronde warming-up en de laatste
+ * uitlopen (als dat past bij de lijst van Garmin). Geeft [{ soort, afstand, duur }] of null als er niets te onderscheiden valt.
  */
 function garminAfgeleid(a) {
   const ruw = a && a.beste && Array.isArray(a.beste.ruw) ? a.beste.ruw : null;
-  if (!ruw || ruw.length < 5 || ruw.length >= 60 || new Set(ruw.map((r) => r[0])).size !== 1) return null;
-  const lijst = ruw.filter((r) => r[1] > 0 && r[2] > 0).map((r) => ({ soort: 'werk', afstand: r[1], duur: r[2] }));
+  if (!ruw || ruw.length < 5 || ruw.length >= 60) return null;
+  const alles0 = new Set(ruw.map((r) => r[0])).size === 1;
+  const lijst = ruw.filter((r) => r[1] > 0 && r[2] > 0).map((r) => ({ soort: GARMIN_INTENSITEIT[r[0]] || 'overig', afstand: r[1], duur: r[2] }));
   if (lijst.length < 5) return null;
-  const garmin = (naam) => (a.splits || []).find((x) => x.soort === naam && x.afstand > 0);
-  const past = (o, naam) => { const g = garmin(naam); return !g || Math.abs(o.afstand - g.afstand) <= g.afstand * 0.05 + 10; };
-  const eerste = lijst[0], laatste = lijst[lijst.length - 1];
-  if (!past(eerste, 'INTERVAL_WARMUP') || !past(laatste, 'INTERVAL_COOLDOWN')) return null;
-  const midden = lijst.slice(1, -1);
-  const duren = midden.map((o) => o.duur), kort = Math.min(...duren), lang = Math.max(...duren);
-  if (lang < kort * 1.4) return null; // geen duidelijk verschil tussen snel en rustig
-  const grens = (kort + lang) / 2;
-  eerste.soort = 'warmup';
-  laatste.soort = 'uitlopen';
-  for (const o of midden) o.soort = o.duur < grens ? 'herstel' : 'werk';
-  return lijst;
+  if (alles0) {
+    const garmin = (naam) => (a.splits || []).find((x) => x.soort === naam && x.afstand > 0);
+    const past = (o, naam) => { const g = garmin(naam); return !g || Math.abs(o.afstand - g.afstand) <= g.afstand * 0.05 + 10; };
+    if (!past(lijst[0], 'INTERVAL_WARMUP') || !past(lijst[lijst.length - 1], 'INTERVAL_COOLDOWN')) return null;
+    lijst[0].soort = 'warmup';
+    lijst[lijst.length - 1].soort = 'uitlopen';
+  }
+  let veranderd = alles0;
+  // Elke aaneengesloten reeks werkrondes: zijn er korte en lange door elkaar, dan zijn de korte herstel
+  for (let b = 0; b < lijst.length;) {
+    if (lijst[b].soort !== 'werk') { b++; continue; }
+    let e = b;
+    while (e + 1 < lijst.length && lijst[e + 1].soort === 'werk') e++;
+    const reeks = lijst.slice(b, e + 1);
+    if (reeks.length >= 3) {
+      for (const [sleutel, factor] of [['duur', 1.4], ['afstand', 1.8]]) {
+        const w = reeks.map((o) => o[sleutel]), kort = Math.min(...w), lang = Math.max(...w);
+        if (lang >= kort * factor) {
+          const grens = (kort + lang) / 2;
+          for (const o of reeks) if (o[sleutel] < grens) o.soort = 'herstel';
+          veranderd = true;
+          break;
+        }
+      }
+    }
+    b = e + 1;
+  }
+  return veranderd ? lijst : null;
 }
 
 // Is dit een workout met onderdelen (opwarmen, herstel, uitlopen) en niet gewoon één doorlopende loop?
